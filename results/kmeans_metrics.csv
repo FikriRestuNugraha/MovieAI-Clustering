@@ -1,0 +1,2 @@
+K,n_init,random_state,silhouette,davies_bouldin,calinski_harabasz
+4,10,42,0.21999122896128387,1.7330098678605812,1552.3124302482647

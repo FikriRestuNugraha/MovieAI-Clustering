@@ -1,0 +1,5 @@
+cluster,n,"('audience_rating', 'mean')","('audience_rating', 'median')","('duration_minutes', 'mean')","('duration_minutes', 'median')",top_genres
+0,1153,7.16,7.2,116.04,113.0,"{'Drama': 723, 'Crime': 342, 'Thriller': 294}"
+1,933,5.44,5.6,98.85,97.0,"{'Horror': 329, 'Comedy': 309, 'Action': 283}"
+2,1214,7.67,7.7,43.39,44.0,"{'Drama': 798, 'Comedy': 450, 'Crime': 319}"
+3,1263,7.17,7.1,116.7,114.0,"{'Drama': 619, 'Adventure': 480, 'Action': 411}"
