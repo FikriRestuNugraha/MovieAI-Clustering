@@ -21,12 +21,12 @@ Dokumentasi ini menjelaskan spesifikasi dataset bersih (`data/processed/movies_c
 | No | Nama Kolom | Peran | Tipe Data | Deskripsi & Aturan Validasi | Contoh Nilai |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `source_id` | Metadata | `string` | Pengenal unik berurutan format 4 digit (`IMDB_0001` s.d. `IMDB_4563`), bebas duplikasi. | `IMDB_0001` |
-| 2 | `title` | Metadata | `string` | Judul resmi film atau serial televisi (spasi berlebih di awal/akhir telah dibersihkan). | `No Time to Die` |
-| 3 | `audience_rating` | Fitur *Clustering* | `float64` | Skor penilaian penonton IMDb pada skala `1.0` hingga `10.0`. | `7.6` |
-| 4 | `duration_minutes` | Fitur *Clustering* | `float64` | Durasi tayangan dalam satuan menit (per film untuk `Film`, dan estimasi per episode untuk `Series`). | `163.0` |
-| 5 | `genres` | Fitur *Clustering* | `string` | Label genre film/serial yang dipisahkan dengan tanda koma dan spasi (`, `) untuk pemecahan multi-label pada tahap *encoding*. | `Action, Adventure, Thriller` |
-| 6 | `age_rating` | Fitur *Clustering* | `string` | Klasifikasi batas usia penayangan resmi (*certificate*), termasuk kategori eksplisit seperti `Not Rated` dan `Unrated`. | `PG-13` |
-| 7 | `content_type` | Fitur *Clustering* | `string` | Jenis format tayangan yang telah distandardisasi menjadi dua kategori: `Film` dan `Series`. | `Film` |
+| 2 | `title` | Metadata | `string` | Judul resmi film atau serial televisi beserta tahun rilis katalog. | `No Time to Die (2021)` |
+| 3 | `content_type` | Fitur *Clustering* | `string` | Jenis format tayangan dengan dua kategori: `Movie` dan `Series`. | `Movie` |
+| 4 | `audience_rating` | Fitur *Clustering* | `float64` | Skor penilaian penonton IMDb pada skala `1.0` hingga `10.0`. | `7.6` |
+| 5 | `duration_minutes` | Fitur *Clustering* | `float64` | Durasi tayangan dalam satuan menit (per film untuk `Movie`, dan estimasi per episode untuk `Series`). | `163.0` |
+| 6 | `genres` | Fitur *Clustering* | `string` | Label genre film/serial yang dipisahkan dengan tanda titik koma dan spasi (`; `) untuk pemecahan multi-label pada tahap *encoding*. | `Action; Adventure; Thriller` |
+| 7 | `age_rating` | Fitur *Clustering* | `string` | Klasifikasi batas usia penayangan resmi (*certificate*), termasuk kategori eksplisit seperti `Not Rated` dan `Unrated`. | `PG-13` |
 | 8 | `source_name` | Metadata | `string` | Nama sumber katalog dataset untuk keterlacakan data. | `Kaggle - IMDB Most Popular Films and Series` |
 | 9 | `source_url` | Metadata | `string` | Tautan URL spesifik halaman dataset sumber di Kaggle. | `https://www.kaggle.com/datasets/mazenramadan/imdb-most-popular-films-and-series` |
 
