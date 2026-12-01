@@ -1,0 +1,7 @@
+model,cluster,jumlah,movie_pct,series_pct,rating_mean,duration_mean,age_rating_dominan,genre_dominan
+Baseline K=3,0,1907,99.58,0.42,7.37,119.09,"{'R': 0.475, 'PG-13': 0.254, 'PG': 0.137}","{'Drama': 1179, 'Action': 514, 'Comedy': 506, 'Adventure': 442, 'Crime': 385}"
+Baseline K=3,1,1442,98.47,1.53,5.78,101.49,"{'R': 0.436, 'PG-13': 0.307, 'PG': 0.106}","{'Comedy': 502, 'Action': 472, 'Horror': 437, 'Drama': 433, 'Thriller': 358}"
+Baseline K=3,2,1214,0.66,99.34,7.67,43.35,"{'TV-MA': 0.347, 'TV-14': 0.34, 'TV-PG': 0.206}","{'Drama': 797, 'Comedy': 450, 'Crime': 319, 'Action': 281, 'Adventure': 199}"
+Tanpa age_rating K=3,0,1926,99.53,0.47,7.36,119.04,"{'R': 0.468, 'PG-13': 0.262, 'PG': 0.136}","{'Drama': 1180, 'Action': 528, 'Comedy': 514, 'Adventure': 453, 'Crime': 388}"
+Tanpa age_rating K=3,1,1209,0.58,99.42,7.67,43.26,"{'TV-MA': 0.345, 'TV-14': 0.341, 'TV-PG': 0.206}","{'Drama': 795, 'Comedy': 448, 'Crime': 318, 'Action': 281, 'Adventure': 198}"
+Tanpa age_rating K=3,2,1428,98.25,1.75,5.77,101.21,"{'R': 0.443, 'PG-13': 0.296, 'PG': 0.107}","{'Comedy': 496, 'Action': 458, 'Horror': 437, 'Drama': 434, 'Thriller': 352}"
