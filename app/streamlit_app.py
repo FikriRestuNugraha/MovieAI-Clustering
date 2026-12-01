@@ -579,12 +579,13 @@ def main() -> None:
             "[Kunjungi TMDB](https://www.themoviedb.org)."
         )
         st.caption(
-            "This product uses the TMDB API but is not endorsed or certified by TMDB."
-        )
-        st.caption(
             "Poster hanya digunakan sebagai elemen visual. Poster dan data TMDB "
             "tidak dimasukkan ke matriks fitur K-Means atau Hierarchical Clustering."
         )
+
+    st.markdown(
+        "**This product uses the TMDB API but is not endorsed or certified by TMDB.**"
+    )
 
 
 if __name__ == "__main__":
