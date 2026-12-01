@@ -409,7 +409,6 @@ def render_tmdb_poster(selected: pd.Series, token: str) -> None:
             poster_url,
             caption="Poster dari TMDB",
             width=320,
-            alt=f"Poster {selected['title']}",
         )
         tmdb_id = chosen.get("id")
         if tmdb_id:
