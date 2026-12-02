@@ -96,7 +96,7 @@ else:
     st.subheader("Rekomendasi dalam cluster yang sama")
     st.dataframe(
         recommendations,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         column_config={
             "Skor kemiripan terstandar (%)": st.column_config.ProgressColumn(
@@ -104,7 +104,10 @@ else:
                 min_value=0,
                 max_value=100,
             ),
-            "Rating penonton": st.column_config.NumberColumn(format="%.1f"),
+            "audience_rating": st.column_config.NumberColumn(
+                label="Rating penonton",
+                format="%.1f",
+            ),
         },
     )
 
