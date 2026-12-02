@@ -66,7 +66,7 @@ ax.set_title("Dendrogram Ward Linkage (30 cabang terakhir)")
 ax.set_xlabel("Kelompok sampel")
 ax.set_ylabel("Jarak penggabungan")
 ax.grid(axis="y", alpha=0.2)
-st.pyplot(fig, use_container_width=True)
+st.pyplot(fig, width="stretch")
 plt.close(fig)
 
 st.info(
@@ -91,13 +91,13 @@ ax.set_ylabel("Komponen utama 2")
 ax.set_title(f"Persebaran Hierarchical Clustering — K={k}")
 ax.legend(*scatter.legend_elements(), title="Cluster")
 ax.grid(alpha=0.2)
-st.pyplot(fig, use_container_width=True)
+st.pyplot(fig, width="stretch")
 plt.close(fig)
 
 st.subheader("Profil setiap cluster")
 st.dataframe(
     profiles,
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
     column_config={
         "Rating rata-rata": st.column_config.NumberColumn(format="%.2f"),
