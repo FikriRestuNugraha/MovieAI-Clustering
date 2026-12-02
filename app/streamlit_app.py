@@ -57,7 +57,11 @@ def load_catalog(csv_path: str) -> pd.DataFrame:
     data["title"] = data["title"].astype("string").str.strip()
     data["content_type"] = data["content_type"].astype("string").str.strip()
 
-    if data["source_id"].isna().any() or data["source_id"].duplicated().any():
+    if (
+        data["source_id"].isna().any()
+        or data["source_id"].eq("").any()
+        or data["source_id"].duplicated().any()
+    ):
         raise ValueError("source_id kosong atau tidak unik pada dataset.")
     if data["title"].isna().any() or data["title"].eq("").any():
         raise ValueError("Ada judul kosong pada dataset.")
@@ -83,10 +87,56 @@ def load_kmeans_labels(csv_path: str) -> pd.DataFrame | None:
     labels = labels[["source_id", "cluster_kmeans"]].copy()
     labels["source_id"] = labels["source_id"].astype("string").str.strip()
 
-    if labels["source_id"].isna().any() or labels["source_id"].duplicated().any():
+    if (
+        labels["source_id"].isna().any()
+        or labels["source_id"].eq("").any()
+        or labels["source_id"].duplicated().any()
+    ):
         raise ValueError("source_id pada hasil K-Means kosong atau tidak unik.")
 
+    cluster_values = pd.to_numeric(labels["cluster_kmeans"], errors="coerce")
+    if (
+        cluster_values.isna().any()
+        or cluster_values.mod(1).ne(0).any()
+        or cluster_values.lt(0).any()
+    ):
+        raise ValueError(
+            "cluster_kmeans harus berisi bilangan bulat nol atau lebih "
+            "dan tidak boleh kosong."
+        )
+    labels["cluster_kmeans"] = cluster_values.astype("int64")
+
     return labels
+
+
+def validate_label_alignment(
+    catalog: pd.DataFrame,
+    labels: pd.DataFrame | None,
+) -> None:
+    """Memastikan setiap source_id katalog memiliki tepat satu label K-Means."""
+    if labels is None:
+        return
+
+    catalog_ids = set(catalog["source_id"].astype(str))
+    label_ids = set(labels["source_id"].astype(str))
+    missing_ids = sorted(catalog_ids - label_ids)
+    extra_ids = sorted(label_ids - catalog_ids)
+
+    if missing_ids or extra_ids:
+        details = []
+        if missing_ids:
+            details.append(
+                f"{len(missing_ids)} ID katalog belum memiliki label "
+                f"(contoh: {', '.join(missing_ids[:5])})"
+            )
+        if extra_ids:
+            details.append(
+                f"{len(extra_ids)} ID label tidak ditemukan di katalog "
+                f"(contoh: {', '.join(extra_ids[:5])})"
+            )
+        raise ValueError(
+            "ID dataset dan hasil K-Means tidak cocok: " + "; ".join(details)
+        )
 
 
 def normalize_text(value: str) -> str:
@@ -441,6 +491,7 @@ def main() -> None:
     try:
         catalog = load_catalog(str(DATASET_PATH))
         labels = load_kmeans_labels(str(KMEANS_PATH))
+        validate_label_alignment(catalog, labels)
     except (OSError, ValueError, pd.errors.ParserError) as error:
         st.error(f"Gagal memuat data MovieAI: {error}")
         st.stop()
