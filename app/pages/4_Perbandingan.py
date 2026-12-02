@@ -41,7 +41,7 @@ comparison = pd.DataFrame(
 st.subheader("Metrik evaluasi")
 st.dataframe(
     comparison,
-    use_container_width=True,
+    width="stretch",
     column_config={
         "K-Means": st.column_config.NumberColumn(format="%.4f"),
         "Hierarchical": st.column_config.NumberColumn(format="%.4f"),
