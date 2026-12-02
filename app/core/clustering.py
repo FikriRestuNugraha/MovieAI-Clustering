@@ -11,7 +11,11 @@ from sklearn.metrics import (
     silhouette_score,
 )
 
-from core.data import load_catalog, load_feature_matrix
+from core.data import (
+    join_catalog_with_labels,
+    load_catalog,
+    load_feature_matrix,
+)
 
 
 RANDOM_STATE = 42
