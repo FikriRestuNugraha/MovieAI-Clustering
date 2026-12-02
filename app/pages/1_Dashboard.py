@@ -51,7 +51,7 @@ with right:
 st.subheader("Profil kelompok")
 st.dataframe(
     profile,
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
     column_config={
         "Rating rata-rata": st.column_config.NumberColumn(format="%.2f"),
