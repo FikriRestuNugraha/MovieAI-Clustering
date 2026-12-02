@@ -74,12 +74,13 @@ st.dataframe(
 )
 
 st.subheader("Analisis pola kelompok")
-for row in profiles.itertuples(index=False):
+for row in profiles.to_dict(orient="records"):
     st.markdown(
-        f"**Cluster {row.Cluster}:** berisi {row._1:,} judul, "
-        f"didominasi {row._6}, dengan rating rata-rata "
-        f"{row._4:.2f}/10 dan durasi rata-rata {row._5:.1f} menit. "
-        f"Genre teratas: {row._7}."
+        f"**Cluster {row['Cluster']}:** berisi {row['Jumlah judul']:,} judul, "
+        f"didominasi {row['Jenis dominan']}, dengan rating rata-rata "
+        f"{row['Rating rata-rata']:.2f}/10 dan durasi rata-rata "
+        f"{row['Durasi rata-rata (menit)']:.1f} menit. "
+        f"Genre teratas: {row['Genre teratas']}."
     )
 
 st.caption(

@@ -99,7 +99,7 @@ else:
         use_container_width=True,
         hide_index=True,
         column_config={
-            "Kemiripan fitur (%)": st.column_config.ProgressColumn(
+            "Skor kemiripan terstandar (%)": st.column_config.ProgressColumn(
                 format="%.1f%%",
                 min_value=0,
                 max_value=100,

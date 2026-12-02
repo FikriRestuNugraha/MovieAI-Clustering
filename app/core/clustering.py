@@ -199,8 +199,9 @@ def recommendation_candidates(
             "age_rating",
         ]
     ].copy()
-    result["Kemiripan fitur (%)"] = (
-        similarities[ranked_positions] * 100
+    # Pemetaan cosine [-1, 1] ke skala tampilan [0, 100]; ini bukan probabilitas.
+    result["Skor kemiripan terstandar (%)"] = (
+        (similarities[ranked_positions] + 1.0) * 50.0
     ).round(1)
     result["Cluster"] = target_cluster
     return result.reset_index(drop=True)

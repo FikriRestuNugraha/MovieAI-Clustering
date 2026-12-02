@@ -86,3 +86,20 @@ Lihat [dokumentasi resmi TMDB](https://developer.themoviedb.org/docs/faq) untuk 
 - Jika hasil TMDB ambigu, aplikasi meminta konfirmasi agar poster tidak salah dipasangkan.
 - Poster dan metadata TMDB tidak dimasukkan ke matriks fitur clustering.
 - OCR/pengenalan poster dan penyimpanan poster permanen tidak menjadi bagian dari prototipe ini.
+
+
+## Halaman analisis clustering
+
+Saat dijalankan, Streamlit akan menampilkan halaman tambahan dari folder `app/pages/`:
+
+- **Dashboard** — ringkasan katalog dan distribusi cluster awal.
+- **K-Means** — pengaturan K, metrik evaluasi, proyeksi PCA, dan profil cluster.
+- **Hierarchical Clustering** — Agglomerative Clustering dengan Ward linkage, dendrogram, metrik, dan profil cluster.
+- **Perbandingan Algoritma** — membandingkan kedua algoritma pada jumlah cluster dan feature matrix yang sama.
+- **Rekomendasi** — mengambil judul dalam cluster yang sama dan mengurutkannya berdasarkan cosine similarity pada feature matrix.
+
+Halaman clustering memerlukan `data/processed/feature_matrix.csv` selain dataset katalog. Matriks fitur harus memiliki kolom `source_id` serta seluruh fitur numerik yang dihasilkan notebook preprocessing. Aplikasi akan memvalidasi bahwa ID matriks sama dengan ID katalog dan menyelaraskan urutannya sebelum menjalankan model.
+
+Dendrogram ditampilkan dari sampel tetap agar tetap terbaca; label Hierarchical Clustering dihitung pada seluruh observasi. Silhouette Score dihitung menggunakan sampel tetap maksimal 2.000 observasi, sedangkan Davies-Bouldin dan Calinski-Harabasz menggunakan seluruh observasi.
+
+Skor rekomendasi merupakan cosine similarity yang dipetakan ke skala 0–100 untuk tampilan. Nilai tersebut bukan probabilitas dan bukan penilaian kualitas film.
