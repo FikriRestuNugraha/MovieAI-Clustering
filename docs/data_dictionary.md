@@ -9,7 +9,7 @@ Dokumentasi ini menjelaskan kontrak dataset bersih `data/processed/movies_clean.
 - **Tautan sumber:** https://www.kaggle.com/datasets/mazenramadan/imdb-most-popular-films-and-series
 - **Lisensi:** pada pemeriksaan halaman sumber yang dicatat tim, lisensi tidak dinyatakan secara eksplisit. Status izin penggunaan belum dianggap terverifikasi. Periksa ketentuan Kaggle dan ketentuan pemilik dataset sebelum distribusi atau penggunaan di luar tugas akademik.
 - **Tanggal pengambilan:** November 2026, sesuai catatan proyek. Simpan bukti tanggal unduh atau metadata sumber bila tersedia.
-- **File mentah:** notebook mencari `data/raw/imdb_raw.csv`, kemudian `imdb.csv`; pada Google Colab notebook dapat meminta unggahan CSV. File mentah tidak termasuk dalam daftar file yang diperiksa pada branch ini.
+- **File mentah:** `data/raw/imdb.csv` berisi 6.178 baris dan 14 kolom, tersedia pada branch `feat/dataset-eda`, tetapi belum ada pada branch `main`. Notebook 01 menerima file dari `data/raw/imdb.csv`, `data/raw/imdb_raw.csv`, atau unggahan CSV di Google Colab. Lisensi/izin redistribusi belum terverifikasi; jangan menyalin file mentah ke `main` atau mendistribusikannya ulang sebelum ketentuannya dipastikan.
 - **File bersih:** `data/processed/movies_clean.csv`.
 - **Jumlah baris mentah yang tercatat:** 6.178 baris.
 - **Jumlah baris bersih pada snapshot ini:** 4.563 baris (73,86% dipertahankan; 1.615 baris dihapus).
