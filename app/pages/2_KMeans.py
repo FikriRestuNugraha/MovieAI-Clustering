@@ -59,13 +59,13 @@ legend = ax.legend(
 )
 ax.add_artist(legend)
 ax.grid(alpha=0.2)
-st.pyplot(fig, use_container_width=True)
+st.pyplot(fig, width="stretch")
 plt.close(fig)
 
 st.subheader("Profil setiap cluster")
 st.dataframe(
     profiles,
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
     column_config={
         "Rating rata-rata": st.column_config.NumberColumn(format="%.2f"),
