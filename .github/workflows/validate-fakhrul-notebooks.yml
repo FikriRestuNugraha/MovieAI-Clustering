@@ -51,6 +51,71 @@ jobs:
             --output-dir=/tmp/movieai-executed \
             notebooks/03_kmeans.ipynb
 
+
+      - name: Install web app dependencies
+        run: |
+          python -m pip install -r app/requirements.txt
+
+      - name: Smoke test MovieAI catalog search
+        env:
+          STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+          MPLBACKEND: Agg
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from streamlit.testing.v1 import AppTest
+
+          catalog = pd.read_csv("data/processed/movies_clean.csv")
+          assert not catalog.empty
+          sample_title = str(catalog.iloc[0]["title"])
+
+          app = AppTest.from_file(
+              "app/streamlit_app.py",
+              default_timeout=120,
+          ).run()
+          assert not app.exception, app.exception
+
+          assert len(app.text_input) >= 1, "Kolom pencarian katalog tidak muncul."
+          app.text_input[0].set_value(sample_title).run()
+          assert not app.exception, app.exception
+          assert len(app.selectbox) >= 1, (
+              "Hasil pencarian tidak menampilkan pilihan judul."
+          )
+
+          print(f"PASS: halaman katalog terbuka tanpa exception.")
+          print(f"PASS: pencarian judul katalog berhasil: {sample_title}")
+          PY
+
+      - name: Start Streamlit web server
+        env:
+          STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+          STREAMLIT_SERVER_HEADLESS: "true"
+        run: |
+          nohup python -m streamlit run app/streamlit_app.py \
+            --server.address 127.0.0.1 \
+            --server.port 8501 \
+            --server.headless true \
+            > /tmp/movieai-streamlit.log 2>&1 &
+          echo $! > /tmp/movieai-streamlit.pid
+
+      - name: Check web server health
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8501/_stcore/health; then
+              echo
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              cat /tmp/movieai-streamlit.log
+              exit 1
+            fi
+            sleep 2
+          done
+
+          status=$(curl --silent --output /tmp/movieai-home.html --write-out "%{http_code}" http://127.0.0.1:8501/)
+          test "$status" = "200"
+          echo "PASS: MovieAI web server HTTP $status"
+
       - name: Validate generated artifacts
         run: |
           python - <<'PY'
