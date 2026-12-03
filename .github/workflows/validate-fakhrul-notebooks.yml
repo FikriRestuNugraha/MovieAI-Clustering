@@ -1,4 +1,4 @@
-name: Validate MovieAI preprocessing and K-Means
+name: Validate MovieAI notebooks and web app
 
 on:
   push:
@@ -84,6 +84,30 @@ jobs:
 
           print(f"PASS: halaman katalog terbuka tanpa exception.")
           print(f"PASS: pencarian judul katalog berhasil: {sample_title}")
+          PY
+
+      - name: Smoke test all analysis pages
+        env:
+          STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+          MPLBACKEND: Agg
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "app")
+          from streamlit.testing.v1 import AppTest
+
+          pages = [
+              "app/pages/1_Dashboard.py",
+              "app/pages/2_KMeans.py",
+              "app/pages/3_Hierarchical.py",
+              "app/pages/4_Perbandingan.py",
+              "app/pages/5_Rekomendasi.py",
+          ]
+
+          for page in pages:
+              app = AppTest.from_file(page, default_timeout=300).run()
+              assert not app.exception, f"{page}: {app.exception}"
+              print(f"PASS: {page}")
           PY
 
       - name: Start Streamlit web server
