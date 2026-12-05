@@ -243,11 +243,12 @@ Karena kode visualisasi diperbaiki setelah eksekusi, output tiga sel yang terkai
 
 Notebook revisi, 26 berkas di `results/methodology/`, serta 3 grafik telah berhasil di-commit dan push ke branch `research/methodology-audit` pada commit `c2def1270e6b29c37e750a2e6a5e7cb5b35003ec`. PR #13 kini memuat 32 file perubahan (2 dokumentasi, 1 notebook, 26 CSV/JSON, dan 3 PNG). Pemeriksaan GitHub mengonfirmasi seluruh 28 artefak dalam `final_artifact_audit.csv` tersedia.
 
-Pemeriksaan notebook yang tersimpan di GitHub menunjukkan 34 sel, terdiri dari 23 sel kode. Sebanyak 20 sel kode memiliki execution count; tidak ditemukan output error tersimpan. Tiga sel kode yang penting untuk dijalankan ulang setelah perubahan visualisasi adalah:
-1. `FINALISASI HASIL EKSPERIMEN MOVIEAI` — menghasilkan ulang tiga grafik final.
-2. `ARI ANTARALGORITMA, PREVALENSI GENRE, DAN AUDIT ARTEFAK FINAL` — menghasilkan ulang ARI antaralgoritma, prevalensi genre, dan audit 28 artefak.
-3. `PEMERIKSAAN AKHIR` — memeriksa keberadaan dan kelengkapan seluruh keluaran.
+Pemeriksaan notebook yang tersimpan di GitHub setelah eksekusi ulang menunjukkan:
+- 34 sel total, terdiri dari 23 sel kode;
+- **23/23 sel kode memiliki execution count**;
+- tidak ada output bertipe error;
+- sel finalisasi grafik, ARI/prevalensi/audit, dan pemeriksaan akhir sudah dijalankan.
 
-Dengan demikian, artefak repository sudah tersedia dan diverifikasi, tetapi jejak eksekusi notebook di GitHub belum sepenuhnya lengkap. Jalankan ulang notebook dari atas ke bawah pada environment proyek; setelah ketiga sel tersebut berhasil, simpan notebook dengan output terbaru dan push pembaruan bila file notebook berubah.
+Audit artefak pada branch memuat 28 baris dan seluruhnya berstatus `True`. Ukuran berkas yang dicatat pada audit cocok dengan berkas hasil pada paket final lokal. Tabel metrik memuat 90 baris data, file ARI antaralgoritma berisi hasil Movie K=2 (ARI 0,1649) dan Series K=4 (ARI 0,6619), serta tabel prevalensi genre berisi 248 baris.
 
-Validasi file pada GitHub: **lulus**. Reproduksi penuh dari notebook pada salinan di branch: **menunggu satu eksekusi ulang lengkap**. PR #13 tetap Draft sampai verifikasi eksekusi akhir selesai. Artefak produksi tetap tidak diganti.
+Validasi notebook dan artefak pada branch GitHub: **lulus**. Baseline produksi tidak berubah. PR #13 sudah siap diajukan untuk review; keputusan merge tetap dilakukan terpisah setelah reviewer menyetujui perubahan.
