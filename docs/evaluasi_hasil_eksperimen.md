@@ -184,9 +184,9 @@ Persentase dihitung dari jumlah judul yang memiliki genre tertentu dibagi ukuran
 Keluaran tabel lanjutan sebelumnya tersedia sebagai dua lampiran Markdown. Setelah ZIP `methodology-results.zip` diterima, CSV/JSON sumber serta tiga grafik berhasil diperiksa secara lokal. Angka pada Bagian 9–10 telah dicocokkan dengan CSV sumber, sehingga bukan lagi hanya ringkasan dari tabel Markdown. Namun, berkas ZIP belum ditambahkan ke branch GitHub. Sebelum laporan akhir, commit seluruh keluaran yang relevan ke `results/methodology/` dan `visualizations/methodology/`, lalu lakukan pemeriksaan ulang pada salinan yang berada di branch.
 
 
-## 12. Validasi CSV dan grafik dari ZIP
+## 12. Validasi CSV, grafik, dan kesesuaian sumber kode
 
-Pemeriksaan otomatis pada ZIP keluaran menunjukkan:
+Pemeriksaan lokal pada ZIP keluaran menunjukkan:
 
 | Pemeriksaan | Hasil |
 |---|---:|
@@ -200,7 +200,7 @@ Pemeriksaan otomatis pada ZIP keluaran menunjukkan:
 | Duplikasi kombinasi identitas–eksperimen–algoritma | 0 |
 | Ketidaksesuaian metrik, label, dan ukuran profil cluster | 0 |
 
-Nilai pada `model_selection_summary.csv` cocok dengan perhitungan ulang dari `experiment_metrics_k2_k10.csv`. Ukuran cluster pada file label juga cocok dengan ukuran cluster pada metrik dan profil untuk K terpilih. File label konfigurasi tanpa `age_rating` juga cocok dengan `age_rating_alternative_metrics_k2_k10.csv` dan `cluster_profiles_without_age_rating_best_k.csv`.
+Nilai pada `model_selection_summary.csv` cocok dengan perhitungan ulang dari `experiment_metrics_k2_k10.csv`. Ukuran cluster pada file label cocok dengan ukuran cluster pada metrik dan profil untuk K terpilih. File label konfigurasi tanpa `age_rating` juga cocok dengan `age_rating_alternative_metrics_k2_k10.csv` dan `cluster_profiles_without_age_rating_best_k.csv`.
 
 ### Perbandingan baseline dan empat variabel gabungan
 
@@ -213,12 +213,23 @@ Nilai pada `model_selection_summary.csv` cocok dengan perhitungan ulang dari `ex
 
 ARI terhadap label produksi untuk eksperimen empat variabel gabungan adalah 0,9386 pada K-Means dan 0,6025 pada Hierarchical. Hasil ini menunjukkan bahwa penghilangan `content_type` tidak memberikan perubahan yang sama pada kedua algoritma. Model gabungan juga tetap memiliki keterbatasan interpretasi karena skala dan arti durasi Movie dan Series dapat berbeda.
 
-### Catatan grafik dan kelengkapan audit
+### Catatan visualisasi
 
 - `silhouette_k2_k10.png` dapat dibaca dan tren utamanya sesuai dengan tabel metrik.
 - `k3_silhouette_comparison.png` dan `cluster_sizes_k3.png` memiliki label sumbu X yang terlalu panjang; sebagian label saling berdekatan atau melampaui ruang plot. Rapikan rotasi, pemendekan label, ukuran kanvas, dan margin sebelum dipakai dalam laporan.
-- `final_artifact_audit.csv` hanya mencatat 13 dari 25 berkas di `results/methodology/`. Semua 13 entri yang dicatat tersedia, tetapi inventaris audit belum mencakup seluruh keluaran.
 
-### Status
+### Ketidaksesuaian penting dengan notebook di branch
 
-Validasi lokal atas isi ZIP: **lulus untuk konsistensi metrik, label, dan profil cluster**. Validasi repository: **belum lengkap**, karena keluaran CSV/JSON dan grafik belum masuk ke branch. PR tetap Draft sampai artefak tersebut ditambahkan dan dua grafik diperbaiki.
+ZIP **belum dapat dianggap sebagai keluaran yang dapat direproduksi dari notebook yang saat ini tersimpan di branch**. Setelah isi notebook `notebooks/06_methodology_experiments.ipynb` diperiksa, daftar ekspor dan nama berkasnya berbeda:
+
+- Notebook branch saat ini mengekspor `title_year_review.csv`, `labels_*_k3.csv`, dan grafik `silhouette_{experiment}.png` serta `numeric_profiles_{experiment}.png`.
+- ZIP justru berisi `cluster_labels_best_k.csv`, `cluster_labels_without_age_rating_best_k.csv`, `age_rating_ablation_best_k_labels.csv`, tabel pemilihan K alternatif tanpa `age_rating`, prevalensi genre, dan grafik ringkasan yang tidak dirujuk oleh sumber notebook di branch.
+- Beberapa keluaran yang didaftarkan oleh notebook branch, termasuk `title_year_review.csv`, `labels_*_k3.csv`, dan `numeric_profiles_*.png`, tidak ada di ZIP.
+
+Artinya, CSV/JSON/PNG pada ZIP konsisten satu sama lain, tetapi **sumber kode yang menghasilkan keluaran tersebut belum teridentifikasi pada branch**. Kemungkinan ada versi notebook lokal yang lebih baru atau skrip tambahan yang belum diunggah. Jangan commit ZIP sebagai keluaran final sampai versi notebook atau skrip pembangkitnya ikut disertakan dan nama/isi outputnya selaras.
+
+### Kelengkapan audit dan status
+
+`final_artifact_audit.csv` hanya mencatat 13 dari 25 berkas di `results/methodology/`. Seluruh 13 entri yang dicatat tersedia, tetapi inventaris audit belum mencakup seluruh keluaran.
+
+Validasi lokal atas konsistensi metrik, label, dan profil cluster: **lulus**. Validasi reproduktibilitas terhadap kode di branch: **belum lulus**. PR tetap Draft sampai versi notebook/sumber kode yang tepat diunggah, artefak dihasilkan ulang atau dicocokkan, daftar audit dilengkapi, dan dua grafik K=3 dirapikan.
