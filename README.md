@@ -103,7 +103,25 @@ Aplikasi memiliki halaman:
 
 Halaman analisis clustering memakai `data/processed/movies_clean.csv` dan `data/processed/feature_matrix.csv`. Dendrogram memakai sampel untuk menjaga keterbacaan; label Hierarchical dihitung pada seluruh observasi. Silhouette menggunakan sampel tetap maksimal 2.000 observasi, sedangkan Davies-Bouldin dan Calinski-Harabasz memakai seluruh observasi.
 
-**Catatan integrasi notebook:** notebook dan artefak eksperimen Hierarchical offline (`04_hierarchical.ipynb`, `05_comparison.ipynb`, dan `hierarchical_results.csv`) masih berada pada PR #7 dan belum menjadi bagian branch `main`. Jangan mencampur hasil Hierarchical K=4 dari branch tersebut dengan label K-Means K=3 pada `main`; pembandingan harus memakai nilai K yang sama.
+## Hasil Hierarchical Clustering dan perbandingan (K=3)
+
+Notebook `notebooks/04_hierarchical.ipynb` menjalankan Agglomerative Hierarchical Clustering dengan Ward linkage dan Euclidean distance pada seluruh 4.563 observasi. Notebook `notebooks/05_comparison.ipynb` membandingkan label K-Means dan Hierarchical pada matriks fitur, urutan `source_id`, dan nilai K=3 yang sama.
+
+Hasil validasi otomatis pada GitHub Actions, 5 Desember 2026:
+
+| Metrik | K-Means | Hierarchical |
+|---|---:|---:|
+| Silhouette | 0,247212 | 0,225422 |
+| Davies-Bouldin | 1,526810 | 1,655776 |
+| Calinski-Harabasz | 1.967,031076 | 1.828,957100 |
+
+- **Adjusted Rand Index:** 0,729556.
+- **Distribusi cluster Hierarchical:** 1.823, 1.240, dan 1.500 judul.
+- Seluruh label AHC mencakup 4.563 baris; urutan `source_id` sama dengan label K-Means.
+
+**Catatan interpretasi metrik:** Silhouette pada tabel perbandingan dihitung menggunakan sampel tetap maksimal 2.000 observasi dengan `random_state=42` untuk kedua algoritma. Davies-Bouldin dan Calinski-Harabasz dihitung pada seluruh observasi. Karena itu, Silhouette K-Means 0,247212 pada tabel perbandingan tidak sama dengan nilai 0,241747 pada `results/kmeans_metrics.csv`, yang berasal dari evaluasi baseline terpisah. Jangan membandingkan kedua angka Silhouette tersebut seolah-olah memakai prosedur sampling yang sama.
+
+Workflow validasi menyimpan hasil AHC, profil cluster, tabel perbandingan, dan visualisasi sebagai artefak GitHub Actions bernama `movieai-hierarchical-k3-results`. Notebook juga dapat dijalankan lokal setelah dependensi dan file data pada `main` tersedia.
 
 Token TMDB bersifat **opsional**. Katalog, metadata, dan clustering tetap dapat digunakan tanpa token; poster otomatis membutuhkan TMDB API Read Access Token lokal di `.streamlit/secrets.toml`. Jangan commit token atau file secrets.
 
