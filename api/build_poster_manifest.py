@@ -24,8 +24,8 @@ FIELDS = ["source_id", "title", "content_type", "poster_url", "provider", "statu
 
 
 def omdb_poster(title: str, content_type: str, api_key: str) -> str | None:
-    clean_title = re.sub(r"\\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
-    year_match = re.search(r"\\(((?:18|19|20)\\d{2})\\)\\s*$", title.strip())
+    clean_title = re.sub(r"\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
+    year_match = re.search(r"\(((?:18|19|20)\\d{2})\\)\\s*$", title.strip())
     params: dict[str, str] = {
         "apikey": api_key,
         "t": clean_title or title,
