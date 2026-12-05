@@ -3,6 +3,9 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import re
+import unicodedata
+from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -417,20 +420,95 @@ def recommendations(
     }
 
 
-@lru_cache(maxsize=512)
+def _normalize_poster_title(value: str) -> str:
+    """Normalisasi judul agar tanda baca, aksen, dan tahun tidak mengganggu pencocokan."""
+    without_year = re.sub(r"\s*\((?:18|19|20)\d{2}\)\s*$", "", value.strip())
+    normalized = unicodedata.normalize("NFKD", without_year)
+    ascii_text = normalized.encode("ascii", "ignore").decode("ascii").casefold()
+    return " ".join(re.findall(r"[a-z0-9]+", ascii_text))
+
+
+def _poster_title_year(value: str) -> str | None:
+    match = re.search(r"\(((?:18|19|20)\d{2})\)\s*$", value.strip())
+    return match.group(1) if match else None
+
+
+def _poster_candidate_score(target_title: str, candidate: dict[str, Any]) -> tuple[float, float]:
+    """Nilai kemiripan judul memakai judul lokal maupun judul asli TMDB."""
+    target = _normalize_poster_title(target_title)
+    aliases = [
+        candidate.get("title"),
+        candidate.get("original_title"),
+        candidate.get("name"),
+        candidate.get("original_name"),
+    ]
+    candidate_titles = [
+        _normalize_poster_title(str(alias))
+        for alias in aliases
+        if alias and _normalize_poster_title(str(alias))
+    ]
+    if not target or not candidate_titles:
+        return 0.0, 0.0
+
+    target_tokens = set(target.split())
+    best_similarity = 0.0
+    for candidate_title in candidate_titles:
+        candidate_tokens = set(candidate_title.split())
+        sequence_score = SequenceMatcher(None, target, candidate_title).ratio()
+        overlap_score = (
+            2 * len(target_tokens & candidate_tokens) / (len(target_tokens) + len(candidate_tokens))
+            if target_tokens and candidate_tokens
+            else 0.0
+        )
+        best_similarity = max(best_similarity, sequence_score, overlap_score)
+
+    target_year = _poster_title_year(target_title)
+    date_value = str(candidate.get("release_date") or candidate.get("first_air_date") or "")
+    candidate_year = date_value[:4] if len(date_value) >= 4 and date_value[:4].isdigit() else None
+    ranked_score = best_similarity
+    if target_year and candidate_year:
+        ranked_score += 0.18 if target_year == candidate_year else -0.12
+    return ranked_score, best_similarity
+
+
+@lru_cache(maxsize=2048)
 def _tmdb_poster_lookup(title: str, content_type: str, token: str) -> str | None:
+    """Cari poster TMDB dengan memilih kandidat paling mirip yang memiliki poster."""
     media = "tv" if content_type == "Series" else "movie"
+    search_title = re.sub(r"\s*\((?:18|19|20)\d{2}\)\s*$", "", title.strip())
     try:
         response = requests.get(
             f"{TMDB_API_BASE}/search/{media}",
-            params={"query": title, "include_adult": "false", "language": "en-US"},
+            params={
+                "query": search_title or title.strip(),
+                "include_adult": "false",
+                "language": "en-US",
+                "page": 1,
+            },
             headers={"Authorization": f"Bearer {token}", "accept": "application/json"},
-            timeout=8,
+            timeout=12,
         )
         response.raise_for_status()
-        results = response.json().get("results", [])
-        poster_path = results[0].get("poster_path") if results else None
-        return f"{TMDB_IMAGE_BASE}{poster_path}" if poster_path else None
+        payload = response.json()
+        results = payload.get("results", []) if isinstance(payload, dict) else []
+        candidates: list[tuple[float, float, float, str]] = []
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            poster_path = item.get("poster_path")
+            if not isinstance(poster_path, str) or not poster_path.startswith("/"):
+                continue
+            ranked_score, similarity = _poster_candidate_score(title, item)
+            # Hindari memasangkan poster dari judul yang hanya kebetulan mirip.
+            if similarity < 0.62 or ranked_score < 0.68:
+                continue
+            popularity = float(item.get("popularity") or 0)
+            candidates.append((ranked_score, similarity, popularity, poster_path))
+
+        if not candidates:
+            return None
+        candidates.sort(key=lambda candidate: (candidate[0], candidate[1], candidate[2]), reverse=True)
+        return f"{TMDB_IMAGE_BASE}{candidates[0][3]}"
     except (requests.RequestException, ValueError, TypeError, KeyError):
         return None
 

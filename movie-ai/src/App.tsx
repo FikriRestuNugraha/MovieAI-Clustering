@@ -52,18 +52,28 @@ async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function Poster({ movie, enabled = false, large = false }: { movie: Movie; enabled?: boolean; large?: boolean }) {
+function Poster({ movie, enabled = true, large = false }: { movie: Movie; enabled?: boolean; large?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ title: movie.title, content_type: movie.content_type });
     api<{ poster_url: string | null }>('/api/poster?' + params.toString(), controller.signal)
-      .then((result) => setUrl(result.poster_url)).catch(() => setUrl(null));
+      .then((result) => {
+        setUrl(result.poster_url);
+        setImageFailed(false);
+      })
+      .catch((error: Error) => {
+        if (error.name !== 'AbortError') {
+          setUrl(null);
+          setImageFailed(false);
+        }
+      });
     return () => controller.abort();
   }, [enabled, movie.title, movie.content_type]);
   return <div className={'poster' + (large ? ' poster-large' : '')} style={{ '--accent': accent(movie.cluster_kmeans) } as CSSProperties}>
-    {url ? <img src={url} alt={'Poster ' + movie.title} loading="lazy" /> : <div className="poster-fallback"><Film size={large ? 34 : 25} /><small>{movie.content_type === 'Movie' ? 'FILM' : 'SERIES'}</small></div>}
+    {url && !imageFailed ? <img src={url} alt={'Poster ' + movie.title} loading="lazy" onError={() => setImageFailed(true)} /> : <div className="poster-fallback"><Film size={large ? 34 : 25} /><small>{movie.content_type === 'Movie' ? 'FILM' : 'SERIES'}</small></div>}
     <span className="poster-rating"><Star size={11} fill="currentColor" /> {d(movie.audience_rating)}</span>
   </div>;
 }
