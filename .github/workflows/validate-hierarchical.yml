@@ -59,6 +59,39 @@ jobs:
             --output=/tmp/movieai-hierarchical/05_comparison.executed.ipynb \
             notebooks/05_comparison.ipynb
 
+      - name: Print reproducible clustering metrics
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from sklearn.metrics import adjusted_rand_score
+
+          metrics = pd.read_csv("results/metrics_comparison.csv", index_col=0)
+          labels_kmeans = pd.read_csv("results/kmeans_results.csv")["cluster_kmeans"]
+          labels_hc = pd.read_csv("results/hierarchical_results.csv")["cluster_hc"]
+
+          print("=== METRIK PERBANDINGAN K=3 ===")
+          print(metrics.round(6).to_string())
+          print(f"Adjusted Rand Index: {adjusted_rand_score(labels_kmeans, labels_hc):.6f}")
+
+          print("=== DISTRIBUSI CLUSTER HIERARCHICAL ===")
+          print(pd.read_csv("results/hierarchical_results.csv")["cluster_hc"].value_counts().sort_index().to_string())
+          PY
+
+      - name: Upload reproducible Hierarchical artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: movieai-hierarchical-k3-results
+          path: |
+            results/hierarchical_results.csv
+            results/hierarchical_cluster_profile.csv
+            results/metrics_comparison.csv
+            results/cluster_size_comparison.csv
+            results/cluster_cross_tabulation.csv
+            visualizations/dendrogram.png
+            visualizations/metrics_comparison.png
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Validate Hierarchical and comparison artifacts
         run: |
           python - <<'PY'
