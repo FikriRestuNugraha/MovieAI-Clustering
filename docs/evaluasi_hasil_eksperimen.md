@@ -218,15 +218,26 @@ ARI terhadap label produksi untuk eksperimen empat variabel gabungan adalah 0,93
 - `silhouette_k2_k10.png` dapat dibaca dan tren utamanya sesuai dengan tabel metrik.
 - `k3_silhouette_comparison.png` dan `cluster_sizes_k3.png` memiliki label sumbu X yang terlalu panjang; sebagian label saling berdekatan atau melampaui ruang plot. Rapikan rotasi, pemendekan label, ukuran kanvas, dan margin sebelum dipakai dalam laporan.
 
-### Ketidaksesuaian penting dengan notebook di branch
+### Kesesuaian checkpoint notebook dengan ZIP hasil
 
-ZIP **belum dapat dianggap sebagai keluaran yang dapat direproduksi dari notebook yang saat ini tersimpan di branch**. Setelah isi notebook `notebooks/06_methodology_experiments.ipynb` diperiksa, daftar ekspor dan nama berkasnya berbeda:
+Checkpoint `06_methodology_experiments-checkpoint.ipynb` yang diunggah kemudian diperiksa langsung. File ini valid sebagai notebook nbformat 4.5 dengan 31 sel. Sel finalisasi dan analisis lanjutan (sel 23–29) memiliki execution count dan keluaran tersimpan; tidak ada output bertipe error pada checkpoint.
 
-- Notebook branch saat ini mengekspor `title_year_review.csv`, `labels_*_k3.csv`, dan grafik `silhouette_{experiment}.png` serta `numeric_profiles_{experiment}.png`.
-- ZIP justru berisi `cluster_labels_best_k.csv`, `cluster_labels_without_age_rating_best_k.csv`, `age_rating_ablation_best_k_labels.csv`, tabel pemilihan K alternatif tanpa `age_rating`, prevalensi genre, dan grafik ringkasan yang tidak dirujuk oleh sumber notebook di branch.
-- Beberapa keluaran yang didaftarkan oleh notebook branch, termasuk `title_year_review.csv`, `labels_*_k3.csv`, dan `numeric_profiles_*.png`, tidak ada di ZIP.
+Dari 25 berkas CSV/JSON di ZIP:
+- **22 berkas dapat ditelusuri ke kode pembangkit pada checkpoint**, termasuk audit kualitas data, sensitivitas durasi Series, label/profil K terbaik, ablation `age_rating`, pemilihan K alternatif, dan konfigurasi fitur.
+- **3 berkas belum memiliki kode pembangkit pada checkpoint**:
+  - `ari_kmeans_vs_hierarchical_without_age_best_k.csv`
+  - `genre_prevalence_by_title_best_k.csv`
+  - `final_artifact_audit.csv`
 
-Artinya, CSV/JSON/PNG pada ZIP konsisten satu sama lain, tetapi **sumber kode yang menghasilkan keluaran tersebut belum teridentifikasi pada branch**. Kemungkinan ada versi notebook lokal yang lebih baru atau skrip tambahan yang belum diunggah. Jangan commit ZIP sebagai keluaran final sampai versi notebook atau skrip pembangkitnya ikut disertakan dan nama/isi outputnya selaras.
+Jadi checkpoint ini adalah sumber lokal yang jauh lebih sesuai dengan ZIP daripada notebook lama yang masih tersimpan di branch, tetapi belum mencakup seluruh proses pembuatan artefak ZIP.
+
+### Perbaikan checkpoint sebelum dimasukkan ke branch
+
+1. **Sel 22 — pemeriksaan keluaran terlalu awal dan ada karakter sisa.** Daftar `expected_outputs` berakhir dengan `,S`, dan output tersimpannya menunjukkan beberapa file belum tersedia. Output itu dibuat sebelum sel finalisasi (sel 23) dijalankan, sehingga statusnya sudah kedaluwarsa. Hapus karakter `S`, pindahkan pemeriksaan ke akhir notebook, dan masukkan daftar file final yang benar.
+2. **Sel 27 — kode ablation `age_rating` terduplikasi.** Blok yang sama muncul dua kali dalam satu sel dan menjalankan ulang proses yang sama. CSV akhir tidak memiliki duplikasi baris karena list diinisialisasi ulang, tetapi komputasi menjadi dua kali. Hapus satu salinan blok.
+3. **Tiga artefak tambahan** yang tercantum di atas perlu dibuat secara eksplisit dari variabel hasil notebook, atau dikeluarkan dari ZIP jika tidak diperlukan. Jangan menganggapnya dapat direproduksi sebelum kode pembangkitnya ada.
+4. **Sel eksekusi lama yang belum dijalankan** perlu diputuskan: sel 3 belum menghasilkan `title_year_review.csv`, dan sel 18 belum menghasilkan label/grafik khusus K=3. Hapus keluaran yang tidak diperlukan dari daftar final atau jalankan dan validasi apabila memang ingin dipertahankan.
+5. **Bersihkan output notebook** sebelum commit akhir agar file lebih ringan dan hasil eksekusi tidak tercampur dengan kode yang sudah diperbaiki. Pertahankan file CSV/JSON/PNG sebagai artefak penelitian terpisah.
 
 ### Kelengkapan audit dan status
 
