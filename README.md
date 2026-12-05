@@ -10,7 +10,7 @@ Proyek **Unsupervised Learning** untuk mengeksplorasi dan mengelompokkan katalog
 | Matriks fitur | 4.563 baris × 53 fitur numerik, ditambah `source_id` |
 | Konfigurasi preprocessing | StandardScaler, One-Hot Encoding, Multi-Hot Encoding; bobot genre 0,622931 |
 | Label K-Means | 4.563 label, baseline kerja K=3 |
-| Data mentah | Tidak disimpan pada `main`; tersedia pada branch `feat/dataset-eda` |
+| Data mentah | `data/raw/imdb.csv` — 6.178 baris, 14 kolom |
 
 Dataset bersih memiliki lima fitur clustering: `content_type`, `audience_rating`, `duration_minutes`, `genres`, dan `age_rating`. `source_id`, `title`, `source_name`, dan `source_url` merupakan metadata; `source_id` hanya dipakai untuk menyelaraskan katalog dengan matriks fitur dan label.
 
@@ -36,6 +36,16 @@ results/
 ├── kmeans_metrics.csv
 ├── kmeans_k_selection.csv
 └── ...profil, sensitivitas, dan evaluasi fitur
+
+api/
+├── main.py                       # FastAPI read-only untuk frontend React
+├── requirements.txt
+└── tests/
+
+movie-ai/
+├── src/                          # React + TypeScript + Tailwind CSS
+├── package.json
+└── README.md
 
 app/
 ├── streamlit_app.py
@@ -102,6 +112,41 @@ Aplikasi memiliki halaman:
 - **Rekomendasi** — mencari kandidat lain dalam cluster yang sama berdasarkan cosine similarity.
 
 Halaman analisis clustering memakai `data/processed/movies_clean.csv` dan `data/processed/feature_matrix.csv`. Dendrogram memakai sampel untuk menjaga keterbacaan; label Hierarchical dihitung pada seluruh observasi. Silhouette menggunakan sampel tetap maksimal 2.000 observasi, sedangkan Davies-Bouldin dan Calinski-Harabasz memakai seluruh observasi.
+
+## Menjalankan frontend React dan API
+
+Repository menyediakan dua antarmuka. Streamlit tetap tersedia untuk eksplorasi analisis, sedangkan React menggunakan FastAPI sebagai backend baca-saja agar tampilan katalog dan hasil clustering memakai artefak penelitian yang sama.
+
+Terminal pertama, dari root repository:
+
+```bash
+python -m pip install -r api/requirements.txt
+python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Terminal kedua:
+
+```bash
+cd movie-ai
+npm ci
+npm run dev
+```
+
+Buka URL Vite yang ditampilkan, umumnya `http://localhost:5173`. Proxy development meneruskan endpoint `/api` dan `/health` ke FastAPI pada port 8000. Dokumentasi API tersedia pada `http://127.0.0.1:8000/docs`.
+
+### Endpoint utama API
+
+- `GET /api/dashboard` — ringkasan dataset, profil cluster, dan metrik.
+- `GET /api/catalog` — pencarian, filter, sorting, dan paginasi.
+- `GET /api/movies/{source_id}` — detail judul.
+- `GET /api/clusters/kmeans` dan `GET /api/clusters/hierarchical` — profil cluster.
+- `GET /api/comparison` — metrik dan Adjusted Rand Index.
+- `GET /api/recommendations/{source_id}` — rekomendasi dalam cluster yang sama berdasarkan cosine similarity.
+- `GET /api/poster` — poster TMDB opsional melalui backend.
+
+TMDB token hanya diatur di environment backend sebagai `TMDB_BEARER_TOKEN`. Jangan menaruh token pada variabel `VITE_*` atau source code frontend. Aplikasi tetap dapat menampilkan katalog dan hasil clustering tanpa token poster.
+
+Lihat [panduan API](api/README.md) dan [panduan frontend React](movie-ai/README.md) untuk konfigurasi tambahan.
 
 ## Hasil Hierarchical Clustering dan perbandingan (K=3)
 
