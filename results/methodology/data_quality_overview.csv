@@ -1,0 +1,15 @@
+metric,value
+total_records,4563
+total_columns,9
+unique_source_id,4563
+duplicate_source_id,0
+total_missing_values,0
+missing_audience_rating,0
+missing_duration,0
+missing_genres,0
+missing_age_rating,0
+missing_content_type,0
+nonpositive_duration,0
+movie_records,3327
+series_records,1236
+series_duration_gt120,2

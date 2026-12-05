@@ -1,0 +1,48 @@
+{
+  "rating_scaler_mean": [
+    7.617718446601942
+  ],
+  "rating_scaler_scale": [
+    0.8551395947755703
+  ],
+  "duration_scaler_mean": [
+    44.06038531841526
+  ],
+  "duration_scaler_scale": [
+    17.60366172509307
+  ],
+  "genre_weight": 0.6302160236806551,
+  "average_genres_per_title": 2.517799352750809,
+  "genre_categories": [
+    "Action",
+    "Adventure",
+    "Animation",
+    "Biography",
+    "Comedy",
+    "Crime",
+    "Documentary",
+    "Drama",
+    "Family",
+    "Fantasy",
+    "Game-Show",
+    "History",
+    "Horror",
+    "Music",
+    "Musical",
+    "Mystery",
+    "News",
+    "Reality-TV",
+    "Romance",
+    "Sci-Fi",
+    "Short",
+    "Sport",
+    "Talk-Show",
+    "Thriller",
+    "War",
+    "Western"
+  ],
+  "n_features": 28,
+  "dropped_groups": [
+    "age_rating"
+  ]
+}

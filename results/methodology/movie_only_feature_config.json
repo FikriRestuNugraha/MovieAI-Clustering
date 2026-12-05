@@ -1,0 +1,65 @@
+{
+  "rating_scaler_mean": [
+    6.697685602645025
+  ],
+  "rating_scaler_scale": [
+    1.0013114603155067
+  ],
+  "duration_scaler_mean": [
+    111.70033062819357
+  ],
+  "duration_scaler_scale": [
+    20.898240791522035
+  ],
+  "age_categories": [
+    "(Banned)",
+    "Approved",
+    "E",
+    "G",
+    "GP",
+    "M",
+    "M/PG",
+    "NC-17",
+    "Not Rated",
+    "PG",
+    "PG-13",
+    "Passed",
+    "R",
+    "TV-14",
+    "TV-G",
+    "TV-MA",
+    "TV-PG",
+    "TV-Y7",
+    "Unrated",
+    "X"
+  ],
+  "genre_weight": 0.6202884163357142,
+  "average_genres_per_title": 2.599038172527803,
+  "genre_categories": [
+    "Action",
+    "Adventure",
+    "Animation",
+    "Biography",
+    "Comedy",
+    "Crime",
+    "Documentary",
+    "Drama",
+    "Family",
+    "Fantasy",
+    "Film-Noir",
+    "History",
+    "Horror",
+    "Music",
+    "Musical",
+    "Mystery",
+    "Romance",
+    "Sci-Fi",
+    "Short",
+    "Sport",
+    "Thriller",
+    "War",
+    "Western"
+  ],
+  "n_features": 45,
+  "dropped_groups": []
+}

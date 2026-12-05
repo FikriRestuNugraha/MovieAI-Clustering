@@ -1,0 +1,11 @@
+experiment,algorithm,n_rows,ARI_vs_production_baseline
+baseline_5_features,kmeans,4563,1.0
+baseline_5_features,hierarchical,4563,1.0
+four_variables_pooled,kmeans,4563,0.9386205964164761
+four_variables_pooled,hierarchical,4563,0.602538734222954
+movie_only,kmeans,3327,0.3361992561973215
+movie_only,hierarchical,3327,0.2150950600324609
+series_only,kmeans,1236,0.014372134345116385
+series_only,hierarchical,1236,-0.0009163525762713177
+series_without_duration_gt120_sensitivity,kmeans,1234,0.015974821632816643
+series_without_duration_gt120_sensitivity,hierarchical,1234,0.0

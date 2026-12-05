@@ -1,0 +1,3 @@
+algorithm,K,n_common_records,ARI_full_vs_sensitivity
+kmeans,3,1234,0.9949333864804539
+hierarchical,3,1234,0.9506550341339621
