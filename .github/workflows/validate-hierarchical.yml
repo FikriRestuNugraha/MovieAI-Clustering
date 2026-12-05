@@ -1,0 +1,126 @@
+name: Validate MovieAI Hierarchical and Comparison
+
+on:
+  push:
+    branches:
+      - integration/hierarchical-k3
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "notebooks/04_hierarchical.ipynb"
+      - "notebooks/05_comparison.ipynb"
+      - "data/processed/**"
+      - "results/kmeans_results.csv"
+      - ".github/workflows/validate-hierarchical.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  hierarchical-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Execute notebook 04 - Hierarchical Clustering
+        env:
+          MPLBACKEND: Agg
+        run: |
+          mkdir -p /tmp/movieai-hierarchical
+          python -m jupyter nbconvert \
+            --to notebook \
+            --execute \
+            --ExecutePreprocessor.timeout=3600 \
+            --output=/tmp/movieai-hierarchical/04_hierarchical.executed.ipynb \
+            notebooks/04_hierarchical.ipynb
+
+      - name: Execute notebook 05 - Algorithm comparison
+        env:
+          MPLBACKEND: Agg
+        run: |
+          python -m jupyter nbconvert \
+            --to notebook \
+            --execute \
+            --ExecutePreprocessor.timeout=3600 \
+            --output=/tmp/movieai-hierarchical/05_comparison.executed.ipynb \
+            notebooks/05_comparison.ipynb
+
+      - name: Print reproducible clustering metrics
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from sklearn.metrics import adjusted_rand_score
+
+          metrics = pd.read_csv("results/metrics_comparison.csv", index_col=0)
+          labels_kmeans = pd.read_csv("results/kmeans_results.csv")["cluster_kmeans"]
+          labels_hc = pd.read_csv("results/hierarchical_results.csv")["cluster_hc"]
+
+          print("=== METRIK PERBANDINGAN K=3 ===")
+          print(metrics.round(6).to_string())
+          print(f"Adjusted Rand Index: {adjusted_rand_score(labels_kmeans, labels_hc):.6f}")
+
+          print("=== DISTRIBUSI CLUSTER HIERARCHICAL ===")
+          print(pd.read_csv("results/hierarchical_results.csv")["cluster_hc"].value_counts().sort_index().to_string())
+          PY
+
+      - name: Upload reproducible Hierarchical artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: movieai-hierarchical-k3-results
+          path: |
+            results/hierarchical_results.csv
+            results/hierarchical_cluster_profile.csv
+            results/metrics_comparison.csv
+            results/cluster_size_comparison.csv
+            results/cluster_cross_tabulation.csv
+            visualizations/dendrogram.png
+            visualizations/metrics_comparison.png
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Validate Hierarchical and comparison artifacts
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+
+          checks = [
+              "results/hierarchical_results.csv",
+              "results/hierarchical_cluster_profile.csv",
+              "results/metrics_comparison.csv",
+              "results/cluster_size_comparison.csv",
+              "results/cluster_cross_tabulation.csv",
+              "visualizations/dendrogram.png",
+              "visualizations/metrics_comparison.png",
+          ]
+          missing = [path for path in checks if not Path(path).exists()]
+          assert not missing, f"Artefak belum dibuat: {missing}"
+
+          hc = pd.read_csv("results/hierarchical_results.csv", dtype={"source_id": "string"})
+          km = pd.read_csv("results/kmeans_results.csv", dtype={"source_id": "string"})
+          assert hc.shape == (4563, 2), hc.shape
+          assert hc["source_id"].tolist() == km["source_id"].tolist()
+          assert hc["cluster_hc"].nunique() == 3
+          assert km["cluster_kmeans"].nunique() == 3
+
+          metrics = pd.read_csv("results/metrics_comparison.csv")
+          assert {"K-Means", "Hierarchical"}.issubset(metrics.columns)
+
+          print("PASS: AHC labels cover all 4.563 rows with K=3")
+          print("PASS: source_id order matches K-Means")
+          print("PASS: comparison metrics and visualization artifacts exist")
+          PY
