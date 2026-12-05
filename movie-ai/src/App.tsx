@@ -62,14 +62,14 @@ function Poster({ movie, enabled = false, large = false }: { movie: Movie; enabl
       .then((result) => setUrl(result.poster_url)).catch(() => setUrl(null));
     return () => controller.abort();
   }, [enabled, movie.title, movie.content_type]);
-  return <div className={'poster' + (large ? ' poster-large' : '')} style={{ '--accent': accent(movie.cluster_kmeans) } as React.CSSProperties}>
+  return <div className={'poster' + (large ? ' poster-large' : '')} style={{ '--accent': accent(movie.cluster_kmeans) } as CSSProperties}>
     {url ? <img src={url} alt={'Poster ' + movie.title} loading="lazy" /> : <div className="poster-fallback"><Film size={large ? 34 : 25} /><small>{movie.content_type === 'Movie' ? 'FILM' : 'SERIES'}</small></div>}
     <span className="poster-rating"><Star size={11} fill="currentColor" /> {d(movie.audience_rating)}</span>
   </div>;
 }
 
 function ClusterTag({ id, algorithm = 'kmeans' }: { id: number; algorithm?: Algorithm }) {
-  return <span className="cluster-tag" style={{ '--accent': accent(id) } as React.CSSProperties}><i />{clusterName(id)} <small>{algorithm === 'kmeans' ? 'KM' : 'HC'}</small></span>;
+  return <span className="cluster-tag" style={{ '--accent': accent(id) } as CSSProperties}><i />{clusterName(id)} <small>{algorithm === 'kmeans' ? 'KM' : 'HC'}</small></span>;
 }
 
 function MovieCard({ movie, onDetail, onRecommend }: { movie: Movie; onDetail: (movie: Movie) => void; onRecommend: (movie: Movie) => void }) {
@@ -90,7 +90,7 @@ function Metric({ label, value, hint, icon: Icon }: { label: string; value: stri
 }
 
 function Profiles({ profiles, total, algorithm, onBrowse }: { profiles: Profile[]; total: number; algorithm: Algorithm; onBrowse: (id: number) => void }) {
-  return <div className="profiles-grid">{profiles.map((profile) => <article className="profile-card" key={profile.cluster} style={{ '--accent': accent(profile.cluster) } as React.CSSProperties}>
+  return <div className="profiles-grid">{profiles.map((profile) => <article className="profile-card" key={profile.cluster} style={{ '--accent': accent(profile.cluster) } as CSSProperties}>
     <div className="profile-top"><span>0{profile.cluster + 1}</span><b>{n(profile.count)} judul</b></div>
     <div className="profile-bar"><i style={{ width: (profile.count / total * 100) + '%' }} /></div>
     <h3>{clusterName(profile.cluster)}</h3>
