@@ -239,8 +239,15 @@ Notebook dalam paket adalah versi revisi 34 sel (23 sel kode). Tidak ada output 
 
 Karena kode visualisasi diperbaiki setelah eksekusi, output tiga sel yang terkait dengan pembuatan grafik, audit artefak, dan pemeriksaan akhir sengaja dibersihkan pada salinan notebook dalam paket revisi. Dengan demikian, 20 dari 23 sel kode masih memiliki hasil eksekusi tersimpan; tiga sel akhir tersebut perlu dijalankan kembali setelah notebook dibuka agar output notebook dan file yang disimpan selaras.
 
-### Status repository
+### Status repository dan eksekusi notebook
 
-Validasi lokal atas struktur ZIP, konsistensi metrik, label, profil, serta kelengkapan 28 artefak: **lulus**. Grafik pada paket revisi juga telah diperiksa ulang secara visual.
+Notebook revisi, 26 berkas di `results/methodology/`, serta 3 grafik telah berhasil di-commit dan push ke branch `research/methodology-audit` pada commit `c2def1270e6b29c37e750a2e6a5e7cb5b35003ec`. PR #13 kini memuat 32 file perubahan (2 dokumentasi, 1 notebook, 26 CSV/JSON, dan 3 PNG). Pemeriksaan GitHub mengonfirmasi seluruh 28 artefak dalam `final_artifact_audit.csv` tersedia.
 
-Namun, ZIP revisi, notebook yang diperbarui, dan artefak final belum ditambahkan ke branch GitHub `research/methodology-audit`. PR tetap Draft sampai perubahan lokal ini masuk ke branch dan pemeriksaan dilakukan ulang dari berkas di GitHub. Artefak produksi tetap tidak diganti.
+Pemeriksaan notebook yang tersimpan di GitHub menunjukkan 34 sel, terdiri dari 23 sel kode. Sebanyak 20 sel kode memiliki execution count; tidak ditemukan output error tersimpan. Tiga sel kode yang penting untuk dijalankan ulang setelah perubahan visualisasi adalah:
+1. `FINALISASI HASIL EKSPERIMEN MOVIEAI` — menghasilkan ulang tiga grafik final.
+2. `ARI ANTARALGORITMA, PREVALENSI GENRE, DAN AUDIT ARTEFAK FINAL` — menghasilkan ulang ARI antaralgoritma, prevalensi genre, dan audit 28 artefak.
+3. `PEMERIKSAAN AKHIR` — memeriksa keberadaan dan kelengkapan seluruh keluaran.
+
+Dengan demikian, artefak repository sudah tersedia dan diverifikasi, tetapi jejak eksekusi notebook di GitHub belum sepenuhnya lengkap. Jalankan ulang notebook dari atas ke bawah pada environment proyek; setelah ketiga sel tersebut berhasil, simpan notebook dengan output terbaru dan push pembaruan bila file notebook berubah.
+
+Validasi file pada GitHub: **lulus**. Reproduksi penuh dari notebook pada salinan di branch: **menunggu satu eksekusi ulang lengkap**. PR #13 tetap Draft sampai verifikasi eksekusi akhir selesai. Artefak produksi tetap tidak diganti.
