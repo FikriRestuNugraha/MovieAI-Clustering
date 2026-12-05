@@ -143,7 +143,7 @@ def test_poster_endpoint_reports_missing_token(monkeypatch) -> None:
     )
 
     assert response.status_code == 200
-    assert response.json() == {"poster_url": None, "configured": False}
+    assert response.json() == {"poster_url": None, "provider": None, "source": "not_found", "configured": False}
 
 
 def test_poster_endpoint_uses_server_token(monkeypatch) -> None:
@@ -162,6 +162,8 @@ def test_poster_endpoint_uses_server_token(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "poster_url": "https://image.tmdb.org/t/p/w500/dune.jpg",
+        "provider": "TMDB",
+        "source": "live",
         "configured": True,
     }
 
