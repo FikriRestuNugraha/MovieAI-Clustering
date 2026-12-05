@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Activity, ArrowRight, BarChart3, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Database, Film, GitBranch, Info, Layers, LoaderCircle, Menu, Popcorn, Search, Server, ShieldCheck, Sparkles, Star, X, LayoutDashboard } from 'lucide-react';
 
 type Page = 'dashboard' | 'catalog' | 'kmeans' | 'hierarchical' | 'comparison' | 'recommendations' | 'about';
@@ -89,7 +89,7 @@ function Metric({ label, value, hint, icon: Icon }: { label: string; value: stri
   return <div className="metric-card"><span className="metric-icon"><Icon size={18} /></span><strong>{value}</strong><b>{label}</b><small>{hint}</small></div>;
 }
 
-function Profiles({ profiles, total, algorithm, onBrowse }: { profiles: Profile[]; total: number; algorithm: Algorithm; onBrowse: (id: number) => void }) {
+function Profiles({ profiles, total, onBrowse }: { profiles: Profile[]; total: number; onBrowse: (id: number) => void }) {
   return <div className="profiles-grid">{profiles.map((profile) => <article className="profile-card" key={profile.cluster} style={{ '--accent': accent(profile.cluster) } as CSSProperties}>
     <div className="profile-top"><span>0{profile.cluster + 1}</span><b>{n(profile.count)} judul</b></div>
     <div className="profile-bar"><i style={{ width: (profile.count / total * 100) + '%' }} /></div>
@@ -181,13 +181,11 @@ export default function App() {
     return () => controller.abort();
   }, [recommendSourceId, recommendAlgorithm]);
 
-  const title = NAV.find((item) => item.id === page)?.label ?? 'Dashboard';
   const genres = useMemo(() => dashboard?.genres.map((item) => item.genre) ?? [], [dashboard]);
   const totalPages = catalog ? Math.max(1, Math.ceil(catalog.total / PAGE_SIZE)) : 1;
   const go = (target: Page) => { setPage(target); setMenuOpen(false); setDetail(null); };
   const recommend = (movie: Movie) => { setRecommendSourceId(movie.source_id); setRecommendSearch(''); go('recommendations'); };
   const browseCluster = (method: Algorithm, id: number) => { setAlgorithm(method); setCluster(String(id)); setOffset(0); go('catalog'); };
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); setSearch(globalSearch); setOffset(0); go('catalog'); };
 
   const dashboardPage = () => dashboard && <div className="page-stack">
     <section className="hero-panel"><div className="hero-copy"><span className="eyebrow"><Sparkles size={13} /> MOVIE INTELLIGENCE PLATFORM</span><h2>Temukan pola di balik <em>{n(dashboard.summary.total_titles)} cerita.</em></h2><p>Eksplorasi katalog film dan serial, pahami karakteristik cluster, dan bandingkan dua algoritma unsupervised learning.</p><div className="hero-actions"><button className="primary-button" onClick={() => go('catalog')}>Jelajahi katalog <ArrowRight size={14} /></button><button className="ghost-button" onClick={() => go('comparison')}>Lihat evaluasi <BarChart3 size={14} /></button></div></div><div className="hero-graphic"><div className="orb orb-one" /><div className="orb orb-two" /><div className="orb-center"><Popcorn size={44} /></div><span className="orb-label label-a">K = 3</span><span className="orb-label label-b">53 features</span></div></section>
@@ -217,7 +215,7 @@ export default function App() {
     return <div className="page-stack"><div className="page-intro"><span className="eyebrow">{km ? 'CENTROID-BASED MODEL' : 'AGGLOMERATIVE MODEL'}</span><h2>{km ? 'K-Means clustering' : 'Hierarchical clustering'}</h2><p>{km ? 'Pembagian data ke dalam tiga kelompok berdasarkan kedekatan terhadap centroid.' : 'Agglomerative clustering dengan Ward linkage dan Euclidean distance pada seluruh observasi.'}</p></div>
       <div className="model-strip"><div><small>Algoritma</small><b>{km ? 'K-Means' : 'Agglomerative'}</b></div><div><small>Jumlah cluster</small><b>K = 3</b></div><div><small>Observasi</small><b>4.563</b></div><div><small>Fitur numerik</small><b>53</b></div><div><small>Linkage</small><b>{km ? 'Centroid' : 'Ward'}</b></div></div>
       {metrics && <div className="metric-grid metric-three"><Metric icon={Activity} label="Silhouette" value={metrics.silhouette.toFixed(4)} hint="Lebih tinggi lebih baik" /><Metric icon={ShieldCheck} label="Davies–Bouldin" value={metrics.davies_bouldin.toFixed(4)} hint="Lebih rendah lebih baik" /><Metric icon={BarChart3} label="Calinski–Harabasz" value={n(Math.round(metrics.calinski_harabasz))} hint="Lebih tinggi lebih baik" /></div>}
-      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CLUSTER INTERPRETATION</span><h3>Karakteristik kelompok</h3></div><small>4.563 judul</small></div><Profiles profiles={profiles} total={dashboard?.summary.total_titles ?? 4563} algorithm={method} onBrowse={(id) => browseCluster(method, id)} /></section>
+      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CLUSTER INTERPRETATION</span><h3>Karakteristik kelompok</h3></div><small>4.563 judul</small></div><Profiles profiles={profiles} total={dashboard?.summary.total_titles ?? 4563} onBrowse={(id) => browseCluster(method, id)} /></section>
       <div className="method-note"><Info size={15} /><span>{km ? 'Label K-Means dibaca langsung dari results/kmeans_results.csv.' : 'Label Hierarchical berasal dari AgglomerativeClustering K=3 pada seluruh observasi. Dendrogram hanya menggunakan sampel untuk visualisasi.'}</span></div>
     </div>;
   };
