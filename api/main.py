@@ -422,14 +422,14 @@ def recommendations(
 
 def _normalize_poster_title(value: str) -> str:
     """Normalisasi judul agar tanda baca, aksen, dan tahun tidak mengganggu pencocokan."""
-    without_year = re.sub(r"\\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", value.strip())
+    without_year = re.sub(r"\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", value.strip())
     normalized = unicodedata.normalize("NFKD", without_year)
     ascii_text = normalized.encode("ascii", "ignore").decode("ascii").casefold()
     return " ".join(re.findall(r"[a-z0-9]+", ascii_text))
 
 
 def _poster_title_year(value: str) -> str | None:
-    match = re.search(r"\\(((?:18|19|20)\\d{2})\\)\\s*$", value.strip())
+    match = re.search(r"\(((?:18|19|20)\\d{2})\\)\\s*$", value.strip())
     return match.group(1) if match else None
 
 
@@ -475,7 +475,7 @@ def _poster_candidate_score(target_title: str, candidate: dict[str, Any]) -> tup
 def _tmdb_poster_lookup(title: str, content_type: str, token: str) -> str | None:
     """Cari poster TMDB dengan memilih kandidat paling mirip yang memiliki poster."""
     media = "tv" if content_type == "Series" else "movie"
-    search_title = re.sub(r"\\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
+    search_title = re.sub(r"\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
     try:
         response = requests.get(
             f"{TMDB_API_BASE}/search/{media}",
