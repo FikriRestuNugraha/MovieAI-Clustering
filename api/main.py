@@ -539,7 +539,7 @@ def _load_poster_manifest() -> dict[str, dict[str, str]]:
 
 @lru_cache(maxsize=2048)
 def _omdb_poster_lookup(title: str, content_type: str, api_key: str) -> str | None:
-    clean_title = re.sub(r"\\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
+    clean_title = re.sub(r"\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
     year = _poster_title_year(title)
     params: dict[str, str] = {
         "apikey": api_key,
