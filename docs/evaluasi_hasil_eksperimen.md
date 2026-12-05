@@ -144,3 +144,42 @@ Baseline produksi yang harus tetap tidak berubah:
 - `results/kmeans_results.csv`
 - `results/hierarchical_labels_k3.json.gz`
 - `results/metrics_comparison.csv`
+
+
+## 9. Pemeriksaan lanjutan: dampak penghapusan age_rating
+
+Tabel berikut diverifikasi dari keluaran analisis lanjutan yang tersedia pada percakapan. Perbandingan dilakukan pada K yang sama untuk konfigurasi empat variabel dan tanpa `age_rating`; ini berbeda dari pemilihan ulang K pada Bagian 3.
+
+| Subset | Algoritma | K | Silhouette 4 variabel | Silhouette tanpa age_rating | ARI antar konfigurasi |
+|---|---|---:|---:|---:|---:|
+| Movie | Hierarchical | 2 | 0,1716 | 0,2541 | 0,1849 |
+| Movie | K-Means | 2 | 0,2030 | 0,2528 | 0,9928 |
+| Series | Hierarchical | 6 | 0,2084 | 0,1856 | 0,3443 |
+| Series | K-Means | 7 | 0,2187 | 0,2067 | 0,4698 |
+
+Metrik tambahan untuk konfigurasi tanpa `age_rating`:
+
+| Subset | Algoritma | K | Davies–Bouldin | Calinski–Harabasz | Ukuran cluster terkecil–terbesar |
+|---|---|---:|---:|---:|---:|
+| Movie | Hierarchical | 2 | 1,2524 | 1.001,4183 | 577–2.750 |
+| Movie | K-Means | 2 | 1,4025 | 1.471,1748 | 1.562–1.765 |
+| Series | Hierarchical | 6 | 1,3518 | 343,4150 | 44–468 |
+| Series | K-Means | 7 | 1,4479 | 365,9994 | 43–306 |
+
+Interpretasi yang lebih tepat:
+- Pada Movie, penghapusan `age_rating` hampir tidak mengubah partisi K-Means (ARI 0,9928), tetapi mengubah partisi Hierarchical secara besar (ARI 0,1849).
+- Pada Series, kedua algoritma menunjukkan perubahan partisi yang cukup besar (ARI 0,3443 dan 0,4698). Selain itu, Silhouette Series justru turun ketika fitur dihapus pada K yang sama.
+- Karena itu, bukti tidak mendukung keputusan universal untuk menghapus `age_rating`. Efeknya bergantung pada subset dan algoritma.
+
+## 10. Profil alternatif dan prevalensi genre
+
+Hasil prevalensi genre berdasarkan judul mengonfirmasi beberapa kecenderungan:
+- Movie K-Means tanpa `age_rating`: cluster 0 (1.765 judul) paling sering Comedy (39,49%), sedangkan cluster 1 (1.562 judul) paling sering Drama (65,04%).
+- Series K-Means tanpa `age_rating`: cluster 0 (347 judul) paling sering Comedy (70,03%); cluster 1 (584 judul) Drama (86,47%); cluster 2 (262 judul) Drama (67,18%); cluster 3 (43 judul) Drama (79,07%), Crime (65,12%), dan Mystery (55,81%).
+- Series Hierarchical tanpa `age_rating`: cluster 2 (44 judul) memiliki prevalensi Drama 75,00%, Crime 63,64%, dan Mystery 54,55%.
+
+Persentase dihitung dari jumlah judul yang memiliki genre tertentu dibagi ukuran cluster. Karena genre multi-label, persentase antargenre tidak harus berjumlah 100%.
+
+## 11. Status bukti dan berkas sumber
+
+Keluaran tabel lanjutan tersedia sebagai dua lampiran Markdown pada percakapan, bukan sebagai file CSV mentah di repository. Oleh sebab itu, angka pada Bagian 9–10 merupakan ringkasan terverifikasi dari tabel yang terlihat, tetapi belum menggantikan pemeriksaan file CSV mentah. Sebelum laporan akhir, simpan dan commit CSV sumber beserta grafik eksperimen ke `results/methodology/` dan `visualizations/methodology/`, lalu cocokkan ulang angka tabel.
