@@ -24,6 +24,6 @@ results/methodology/series_duration_sensitivity_feature_config.json,True,989
 results/methodology/series_only_feature_config.json,True,987
 results/methodology/series_only_without_age_rating.json,True,833
 results/methodology/title_year_review.csv,True,204717
-visualizations/methodology/cluster_sizes_k3.png,True,112502
-visualizations/methodology/k3_silhouette_comparison.png,True,75589
-visualizations/methodology/silhouette_k2_k10.png,True,286245
+visualizations/methodology/cluster_sizes_k3.png,True,93245
+visualizations/methodology/k3_silhouette_comparison.png,True,66564
+visualizations/methodology/silhouette_k2_k10.png,True,265542
