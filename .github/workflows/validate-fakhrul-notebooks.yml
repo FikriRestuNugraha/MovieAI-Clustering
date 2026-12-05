@@ -1,0 +1,176 @@
+name: Validate MovieAI notebooks and web app
+
+on:
+  push:
+    branches:
+      - fix/fakhrul-kmeans-consistency
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notebook-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Execute notebook 02 - preprocessing
+        env:
+          MPLBACKEND: Agg
+        run: |
+          mkdir -p /tmp/movieai-executed
+          python -m jupyter nbconvert \
+            --to notebook \
+            --execute \
+            --ExecutePreprocessor.timeout=3600 \
+            --output-dir=/tmp/movieai-executed \
+            notebooks/02_preprocessing.ipynb
+
+      - name: Execute notebook 03 - K-Means
+        env:
+          MPLBACKEND: Agg
+        run: |
+          python -m jupyter nbconvert \
+            --to notebook \
+            --execute \
+            --ExecutePreprocessor.timeout=3600 \
+            --output-dir=/tmp/movieai-executed \
+            notebooks/03_kmeans.ipynb
+
+
+      - name: Install web app dependencies
+        run: |
+          python -m pip install -r app/requirements.txt
+
+      - name: Smoke test MovieAI catalog search
+        env:
+          STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+          MPLBACKEND: Agg
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from streamlit.testing.v1 import AppTest
+
+          catalog = pd.read_csv("data/processed/movies_clean.csv")
+          assert not catalog.empty
+          sample_title = str(catalog.iloc[0]["title"])
+
+          app = AppTest.from_file(
+              "app/streamlit_app.py",
+              default_timeout=120,
+          ).run()
+          assert not app.exception, app.exception
+
+          assert len(app.text_input) >= 1, "Kolom pencarian katalog tidak muncul."
+          app.text_input[0].set_value(sample_title).run()
+          assert not app.exception, app.exception
+          assert len(app.selectbox) >= 1, (
+              "Hasil pencarian tidak menampilkan pilihan judul."
+          )
+
+          print(f"PASS: halaman katalog terbuka tanpa exception.")
+          print(f"PASS: pencarian judul katalog berhasil: {sample_title}")
+          PY
+
+      - name: Smoke test all analysis pages
+        env:
+          STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+          MPLBACKEND: Agg
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "app")
+          from streamlit.testing.v1 import AppTest
+
+          pages = [
+              "app/pages/1_Dashboard.py",
+              "app/pages/2_KMeans.py",
+              "app/pages/3_Hierarchical.py",
+              "app/pages/4_Perbandingan.py",
+              "app/pages/5_Rekomendasi.py",
+          ]
+
+          for page in pages:
+              app = AppTest.from_file(page, default_timeout=300).run()
+              assert not app.exception, f"{page}: {app.exception}"
+              print(f"PASS: {page}")
+          PY
+
+      - name: Start Streamlit web server
+        env:
+          STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+          STREAMLIT_SERVER_HEADLESS: "true"
+        run: |
+          nohup python -m streamlit run app/streamlit_app.py \
+            --server.address 127.0.0.1 \
+            --server.port 8501 \
+            --server.headless true \
+            > /tmp/movieai-streamlit.log 2>&1 &
+          echo $! > /tmp/movieai-streamlit.pid
+
+      - name: Check web server health
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8501/_stcore/health; then
+              echo
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              cat /tmp/movieai-streamlit.log
+              exit 1
+            fi
+            sleep 2
+          done
+
+          status=$(curl --silent --output /tmp/movieai-home.html --write-out "%{http_code}" http://127.0.0.1:8501/)
+          test "$status" = "200"
+          echo "PASS: MovieAI web server HTTP $status"
+
+      - name: Validate generated artifacts
+        run: |
+          python - <<'PY'
+          import json
+          import numpy as np
+          import pandas as pd
+          from pathlib import Path
+
+          root = Path(".")
+          matrix = pd.read_csv(root / "data/processed/feature_matrix.csv",
+                               dtype={"source_id": "string"})
+          config = json.loads((root / "data/processed/preprocessing_config.json").read_text())
+          labels = pd.read_csv(root / "results/kmeans_results.csv",
+                               dtype={"source_id": "string"})
+          metrics = pd.read_csv(root / "results/kmeans_metrics.csv")
+
+          assert matrix.shape == (4563, 54), matrix.shape
+          assert matrix["source_id"].notna().all()
+          assert matrix["source_id"].is_unique
+          assert matrix.columns.tolist() == ["source_id"] + config["feature_names"]
+          features = matrix.drop(columns=["source_id"]).to_numpy(dtype=float)
+          assert np.isfinite(features).all()
+          assert len(config["feature_names"]) == 53
+
+          assert labels.shape == (4563, 2), labels.shape
+          assert labels["source_id"].tolist() == matrix["source_id"].tolist()
+          assert labels["cluster_kmeans"].nunique() == 3
+          assert metrics.loc[0, "K"] == 3
+
+          print("VALID: feature matrix 4,563 x 53 + source_id")
+          print("VALID: source_id unik, urutan label sesuai, nilai fitur finite")
+          print("VALID: K-Means labels mencakup seluruh data dengan K=3")
+          print(metrics.to_string(index=False))
+          PY
