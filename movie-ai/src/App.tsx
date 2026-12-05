@@ -58,7 +58,7 @@ function Poster({ movie, enabled = true, large = false }: { movie: Movie; enable
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ title: movie.title, content_type: movie.content_type });
+    const params = new URLSearchParams({ source_id: movie.source_id, title: movie.title, content_type: movie.content_type });
     api<{ poster_url: string | null }>('/api/poster?' + params.toString(), controller.signal)
       .then((result) => {
         setUrl(result.poster_url);
