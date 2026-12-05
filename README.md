@@ -134,6 +134,22 @@ npm run dev
 
 Buka URL Vite yang ditampilkan, umumnya `http://localhost:5173`. Proxy development meneruskan endpoint `/api` dan `/health` ke FastAPI pada port 8000. Dokumentasi API tersedia pada `http://127.0.0.1:8000/docs`.
 
+### Poster katalog (TMDB + OMDb)
+
+Poster katalog memakai manifest lokal agar frontend tidak mengirim pencarian eksternal berulang kali untuk setiap kartu. Jalankan proses pengayaan dari root repository setelah memasang dependensi API:
+
+```powershell
+$env:TMDB_BEARER_TOKEN = "TOKEN_TMDB"
+$env:OMDB_API_KEY = "KUNCI_OMDB"
+python -m api.build_poster_manifest
+```
+
+TMDB menjadi sumber utama; OMDb menjadi fallback. OMDb memerlukan API key tersendiri. Proses dapat dilanjutkan: judul yang sudah ditemukan di manifest akan dilewati pada eksekusi berikutnya. Untuk uji coba awal, gunakan `--limit 30`; untuk seluruh katalog, hilangkan opsi tersebut. Jeda default 0,05 detik dapat diubah dengan `--delay`.
+
+Manifest dihasilkan di `data/processed/poster_manifest.csv` dan memuat `source_id`, judul, jenis konten, URL, provider, serta status. Periksa jumlah `found` dan `not_found` setelah proses selesai. Judul tanpa poster pada kedua penyedia tetap diberi placeholder; jangan memasangkan poster judul lain hanya demi memenuhi jumlah.
+
+Jangan commit API key. File manifest dapat disimpan lokal atau dikomit sesuai ketentuan lisensi dan atribusi penyedia gambar yang berlaku.
+
 ### Endpoint utama API
 
 - `GET /api/dashboard` — ringkasan dataset, profil cluster, dan metrik.
