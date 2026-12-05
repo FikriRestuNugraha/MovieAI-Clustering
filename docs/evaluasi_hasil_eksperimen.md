@@ -184,23 +184,36 @@ Persentase dihitung dari jumlah judul yang memiliki genre tertentu dibagi ukuran
 Keluaran tabel lanjutan sebelumnya tersedia sebagai dua lampiran Markdown. Setelah ZIP `methodology-results.zip` diterima, CSV/JSON sumber serta tiga grafik berhasil diperiksa secara lokal. Angka pada Bagian 9–10 telah dicocokkan dengan CSV sumber, sehingga bukan lagi hanya ringkasan dari tabel Markdown. Namun, berkas ZIP belum ditambahkan ke branch GitHub. Sebelum laporan akhir, commit seluruh keluaran yang relevan ke `results/methodology/` dan `visualizations/methodology/`, lalu lakukan pemeriksaan ulang pada salinan yang berada di branch.
 
 
-## 12. Validasi CSV, grafik, dan kesesuaian sumber kode
+## 12. Validasi paket hasil eksperimen final
 
-Pemeriksaan lokal pada ZIP keluaran menunjukkan:
+Paket `methodology-results-final.zip` telah diperiksa secara lokal. Struktur arsip valid dan seluruh isi dapat diekstrak tanpa kesalahan.
 
 | Pemeriksaan | Hasil |
 |---|---:|
-| CSV/JSON di `results/methodology/` | 25 berkas |
-| Grafik PNG di `visualizations/methodology/` | 3 berkas |
+| Total file dalam ZIP | 30 |
+| Notebook eksperimen | 1 |
+| CSV/JSON hasil eksperimen (di luar audit) | 25 |
+| File audit artefak | 1 |
+| Grafik PNG | 3 |
 | Baris `experiment_metrics_k2_k10.csv` | 90 |
 | Kombinasi eksperimen–algoritma | 10 |
-| Nilai K per kombinasi | K=2 sampai K=10 |
-| Baris label pada baseline | 4.563 |
+| K yang diuji per kombinasi | 2–10 |
+| Baris label baseline | 4.563 |
 | ID unik baseline | 4.563 |
 | Duplikasi kombinasi identitas–eksperimen–algoritma | 0 |
-| Ketidaksesuaian metrik, label, dan ukuran profil cluster | 0 |
+| Artefak wajib pada audit | 28/28 tersedia |
 
-Nilai pada `model_selection_summary.csv` cocok dengan perhitungan ulang dari `experiment_metrics_k2_k10.csv`. Ukuran cluster pada file label cocok dengan ukuran cluster pada metrik dan profil untuk K terpilih. File label konfigurasi tanpa `age_rating` juga cocok dengan `age_rating_alternative_metrics_k2_k10.csv` dan `cluster_profiles_without_age_rating_best_k.csv`.
+`final_artifact_audit.csv` mencatat 25 berkas hasil dan 3 grafik (28 entri). Ukuran setiap berkas yang dicatat cocok dengan ukuran aktual di ZIP. File audit tidak mengaudit dirinya sendiri agar tidak terjadi ukuran yang bersifat melingkar.
+
+### Konsistensi metrik, label, dan profil
+
+- `experiment_metrics_k2_k10.csv` memuat 90 baris: 5 konfigurasi eksperimen × 2 algoritma × 9 nilai K.
+- `model_selection_summary.csv` cocok dengan perhitungan ulang Silhouette tertinggi dari tabel metrik.
+- Jumlah label per eksperimen dan algoritma cocok dengan jumlah baris data masing-masing subset.
+- Ukuran cluster pada `cluster_profiles_best_k.csv` cocok dengan hitungan label terpilih untuk seluruh 39 profil; tidak ditemukan selisih.
+- Label konfigurasi tanpa `age_rating` berjumlah 9.126 baris (Movie dan Series, dua algoritma), tanpa duplikasi kunci.
+- ARI K-Means vs Hierarchical tanpa `age_rating`: Movie K=2 sebesar 0,1649; Series K=4 sebesar 0,6619.
+- Prevalensi genre memiliki 248 baris; persentase berada pada rentang 0–100 dan ukuran cluster konsisten pada setiap kelompok.
 
 ### Perbandingan baseline dan empat variabel gabungan
 
@@ -211,36 +224,23 @@ Nilai pada `model_selection_summary.csv` cocok dengan perhitungan ulang dari `ex
 | Empat variabel gabungan | K-Means | 2 | 0,2800 | 0,2281 |
 | Empat variabel gabungan | Hierarchical | 2 | 0,2689 | 0,1856 |
 
-ARI terhadap label produksi untuk eksperimen empat variabel gabungan adalah 0,9386 pada K-Means dan 0,6025 pada Hierarchical. Hasil ini menunjukkan bahwa penghilangan `content_type` tidak memberikan perubahan yang sama pada kedua algoritma. Model gabungan juga tetap memiliki keterbatasan interpretasi karena skala dan arti durasi Movie dan Series dapat berbeda.
+ARI terhadap label produksi untuk eksperimen empat variabel gabungan adalah 0,9386 pada K-Means dan 0,6025 pada Hierarchical. Hasil gabungan ini tetap bersifat diagnostik karena makna durasi Movie dan Series dapat berbeda.
 
-### Catatan visualisasi
+### Perbaikan visualisasi
 
-- `silhouette_k2_k10.png` dapat dibaca dan tren utamanya sesuai dengan tabel metrik.
-- `k3_silhouette_comparison.png` dan `cluster_sizes_k3.png` memiliki label sumbu X yang terlalu panjang; sebagian label saling berdekatan atau melampaui ruang plot. Rapikan rotasi, pemendekan label, ukuran kanvas, dan margin sebelum dipakai dalam laporan.
+Tata letak grafik telah diperbaiki pada paket revisi:
+- `silhouette_k2_k10.png`: nama eksperimen dan algoritma dipersingkat agar legenda lebih mudah dibaca.
+- `k3_silhouette_comparison.png`: label kategori dipersingkat dan nilai Silhouette ditampilkan di atas batang.
+- `cluster_sizes_k3.png`: grafik diubah menjadi batang horizontal bertumpuk agar nama eksperimen terbaca dan jumlah total tiap baris terlihat.
 
-### Kesesuaian checkpoint notebook dengan ZIP hasil
+### Notebook dan reproduktibilitas
 
-Checkpoint `06_methodology_experiments-checkpoint.ipynb` yang diunggah kemudian diperiksa langsung. File ini valid sebagai notebook nbformat 4.5 dengan 31 sel. Sel finalisasi dan analisis lanjutan (sel 23–29) memiliki execution count dan keluaran tersimpan; tidak ada output bertipe error pada checkpoint.
+Notebook dalam paket adalah versi revisi 34 sel (23 sel kode). Tidak ada output error tersimpan. Kode pembangkit untuk seluruh 25 CSV/JSON dan 3 grafik tersedia di notebook.
 
-Dari 25 berkas CSV/JSON di ZIP:
-- **22 berkas dapat ditelusuri ke kode pembangkit pada checkpoint**, termasuk audit kualitas data, sensitivitas durasi Series, label/profil K terbaik, ablation `age_rating`, pemilihan K alternatif, dan konfigurasi fitur.
-- **3 berkas belum memiliki kode pembangkit pada checkpoint**:
-  - `ari_kmeans_vs_hierarchical_without_age_best_k.csv`
-  - `genre_prevalence_by_title_best_k.csv`
-  - `final_artifact_audit.csv`
+Karena kode visualisasi diperbaiki setelah eksekusi, output tiga sel yang terkait dengan pembuatan grafik, audit artefak, dan pemeriksaan akhir sengaja dibersihkan pada salinan notebook dalam paket revisi. Dengan demikian, 20 dari 23 sel kode masih memiliki hasil eksekusi tersimpan; tiga sel akhir tersebut perlu dijalankan kembali setelah notebook dibuka agar output notebook dan file yang disimpan selaras.
 
-Jadi checkpoint ini adalah sumber lokal yang jauh lebih sesuai dengan ZIP daripada notebook lama yang masih tersimpan di branch, tetapi belum mencakup seluruh proses pembuatan artefak ZIP.
+### Status repository
 
-### Perbaikan checkpoint sebelum dimasukkan ke branch
+Validasi lokal atas struktur ZIP, konsistensi metrik, label, profil, serta kelengkapan 28 artefak: **lulus**. Grafik pada paket revisi juga telah diperiksa ulang secara visual.
 
-1. **Sel 22 — pemeriksaan keluaran terlalu awal dan ada karakter sisa.** Daftar `expected_outputs` berakhir dengan `,S`, dan output tersimpannya menunjukkan beberapa file belum tersedia. Output itu dibuat sebelum sel finalisasi (sel 23) dijalankan, sehingga statusnya sudah kedaluwarsa. Hapus karakter `S`, pindahkan pemeriksaan ke akhir notebook, dan masukkan daftar file final yang benar.
-2. **Sel 27 — kode ablation `age_rating` terduplikasi.** Blok yang sama muncul dua kali dalam satu sel dan menjalankan ulang proses yang sama. CSV akhir tidak memiliki duplikasi baris karena list diinisialisasi ulang, tetapi komputasi menjadi dua kali. Hapus satu salinan blok.
-3. **Tiga artefak tambahan** yang tercantum di atas perlu dibuat secara eksplisit dari variabel hasil notebook, atau dikeluarkan dari ZIP jika tidak diperlukan. Jangan menganggapnya dapat direproduksi sebelum kode pembangkitnya ada.
-4. **Sel eksekusi lama yang belum dijalankan** perlu diputuskan: sel 3 belum menghasilkan `title_year_review.csv`, dan sel 18 belum menghasilkan label/grafik khusus K=3. Hapus keluaran yang tidak diperlukan dari daftar final atau jalankan dan validasi apabila memang ingin dipertahankan.
-5. **Bersihkan output notebook** sebelum commit akhir agar file lebih ringan dan hasil eksekusi tidak tercampur dengan kode yang sudah diperbaiki. Pertahankan file CSV/JSON/PNG sebagai artefak penelitian terpisah.
-
-### Kelengkapan audit dan status
-
-`final_artifact_audit.csv` hanya mencatat 13 dari 25 berkas di `results/methodology/`. Seluruh 13 entri yang dicatat tersedia, tetapi inventaris audit belum mencakup seluruh keluaran.
-
-Validasi lokal atas konsistensi metrik, label, dan profil cluster: **lulus**. Validasi reproduktibilitas terhadap kode di branch: **belum lulus**. PR tetap Draft sampai versi notebook/sumber kode yang tepat diunggah, artefak dihasilkan ulang atau dicocokkan, daftar audit dilengkapi, dan dua grafik K=3 dirapikan.
+Namun, ZIP revisi, notebook yang diperbarui, dan artefak final belum ditambahkan ke branch GitHub `research/methodology-audit`. PR tetap Draft sampai perubahan lokal ini masuk ke branch dan pemeriksaan dilakukan ulang dari berkas di GitHub. Artefak produksi tetap tidak diganti.
