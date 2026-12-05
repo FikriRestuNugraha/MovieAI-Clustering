@@ -1,0 +1,4 @@
+Metrik,K-Means,Hierarchical
+Silhouette,0.247212,0.225422
+Davies-Bouldin,1.526810,1.655776
+Calinski-Harabasz,1967.031076,1828.957100

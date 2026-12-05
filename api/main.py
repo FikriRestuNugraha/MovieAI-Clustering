@@ -1,0 +1,451 @@
+from __future__ import annotations
+
+import gzip
+import json
+import os
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import requests
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from sklearn.metrics import adjusted_rand_score
+from sklearn.metrics.pairwise import cosine_similarity
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+CATALOG_PATH = PROJECT_ROOT / "data" / "processed" / "movies_clean.csv"
+FEATURE_MATRIX_PATH = PROJECT_ROOT / "data" / "processed" / "feature_matrix.csv"
+KMEANS_LABELS_PATH = PROJECT_ROOT / "results" / "kmeans_results.csv"
+HIERARCHICAL_LABELS_PATH = PROJECT_ROOT / "results" / "hierarchical_labels_k3.json.gz"
+COMPARISON_METRICS_PATH = PROJECT_ROOT / "results" / "metrics_comparison.csv"
+
+RANDOM_STATE = 42
+DEFAULT_PAGE_SIZE = 24
+MAX_PAGE_SIZE = 100
+TMDB_API_BASE = "https://api.themoviedb.org/3"
+TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500"
+
+
+def _split_genres(value: Any) -> list[str]:
+    if value is None or pd.isna(value):
+        return []
+    return [item.strip() for item in str(value).split(";") if item.strip()]
+
+
+def _number(value: Any, digits: int = 2) -> float | None:
+    if value is None or pd.isna(value):
+        return None
+    return round(float(value), digits)
+
+
+@lru_cache(maxsize=1)
+def load_store() -> dict[str, Any]:
+    """Load and validate the canonical catalogue, matrix, and both label sets."""
+    required_paths = [
+        CATALOG_PATH,
+        FEATURE_MATRIX_PATH,
+        KMEANS_LABELS_PATH,
+        HIERARCHICAL_LABELS_PATH,
+        COMPARISON_METRICS_PATH,
+    ]
+    missing = [str(path.relative_to(PROJECT_ROOT)) for path in required_paths if not path.exists()]
+    if missing:
+        raise RuntimeError(f"Artefak MovieAI belum lengkap: {', '.join(missing)}")
+
+    catalog = pd.read_csv(CATALOG_PATH, dtype={"source_id": "string"})
+    matrix = pd.read_csv(FEATURE_MATRIX_PATH, dtype={"source_id": "string"})
+    kmeans = pd.read_csv(KMEANS_LABELS_PATH, dtype={"source_id": "string"})
+    metrics_frame = pd.read_csv(COMPARISON_METRICS_PATH)
+
+    required_catalog = {
+        "source_id",
+        "title",
+        "content_type",
+        "audience_rating",
+        "duration_minutes",
+        "genres",
+        "age_rating",
+    }
+    required_matrix = {"source_id"}
+    required_kmeans = {"source_id", "cluster_kmeans"}
+    if not required_catalog.issubset(catalog.columns):
+        raise RuntimeError("Kolom katalog MovieAI tidak sesuai kontrak data.")
+    if not required_matrix.issubset(matrix.columns):
+        raise RuntimeError("Matriks fitur tidak memiliki source_id.")
+    if not required_kmeans.issubset(kmeans.columns):
+        raise RuntimeError("File label K-Means tidak sesuai kontrak.")
+    if len(catalog) != 4563 or len(matrix) != 4563 or len(kmeans) != 4563:
+        raise RuntimeError("Jumlah observasi katalog, matriks, dan K-Means harus 4.563.")
+
+    catalog_ids = catalog["source_id"].astype(str).tolist()
+    matrix_ids = matrix["source_id"].astype(str).tolist()
+    kmeans_ids = kmeans["source_id"].astype(str).tolist()
+    if catalog_ids != matrix_ids or catalog_ids != kmeans_ids:
+        raise RuntimeError("Urutan source_id katalog, matriks, dan K-Means tidak sama.")
+    if len(set(catalog_ids)) != len(catalog_ids):
+        raise RuntimeError("source_id katalog harus unik.")
+
+    with gzip.open(HIERARCHICAL_LABELS_PATH, "rt", encoding="utf-8") as stream:
+        hierarchical_payload = json.load(stream)
+    labels = hierarchical_payload.get("labels", [])
+    expected_ids = [
+        f"{hierarchical_payload.get('source_id_prefix', 'IMDB_')}{index:04d}"
+        for index in range(
+            int(hierarchical_payload.get("source_id_start", 1)),
+            int(hierarchical_payload.get("source_id_end", len(labels))) + 1,
+        )
+    ]
+    if (
+        hierarchical_payload.get("schema_version") != 1
+        or hierarchical_payload.get("n_clusters") != 3
+        or hierarchical_payload.get("n_rows") != len(catalog)
+        or len(labels) != len(catalog)
+        or catalog_ids != expected_ids
+    ):
+        raise RuntimeError("Label Hierarchical tidak cocok dengan kontrak source_id pada katalog.")
+    hierarchical_labels = np.asarray(labels, dtype=int)
+    if set(np.unique(hierarchical_labels)) != {0, 1, 2}:
+        raise RuntimeError("Label Hierarchical harus memiliki tiga cluster (K=3).")
+
+    kmeans_labels = kmeans["cluster_kmeans"].astype(int).to_numpy()
+    if set(np.unique(kmeans_labels)) != {0, 1, 2}:
+        raise RuntimeError("Label K-Means harus memiliki tiga cluster (K=3).")
+
+    feature_names = [name for name in matrix.columns if name != "source_id"]
+    features_frame = matrix[feature_names].apply(pd.to_numeric, errors="coerce")
+    feature_values = features_frame.to_numpy(dtype=float)
+    if feature_values.shape != (4563, 53) or not np.isfinite(feature_values).all():
+        raise RuntimeError("Matriks fitur harus berisi 4.563 observasi × 53 fitur numerik.")
+
+    catalog = catalog.copy()
+    catalog["cluster_kmeans"] = kmeans_labels
+    catalog["cluster_hierarchical"] = hierarchical_labels
+    catalog["audience_rating"] = pd.to_numeric(catalog["audience_rating"], errors="coerce")
+    catalog["duration_minutes"] = pd.to_numeric(catalog["duration_minutes"], errors="coerce")
+    if catalog[["audience_rating", "duration_minutes"]].isna().any().any():
+        raise RuntimeError("Rating atau durasi katalog berisi nilai nonnumerik.")
+
+    required_metric_columns = {"Metrik", "K-Means", "Hierarchical"}
+    if not required_metric_columns.issubset(metrics_frame.columns):
+        raise RuntimeError("Format results/metrics_comparison.csv tidak sesuai.")
+    metrics = metrics_frame.set_index("Metrik")
+    metric_names = ["Silhouette", "Davies-Bouldin", "Calinski-Harabasz"]
+    if not set(metric_names).issubset(metrics.index):
+        raise RuntimeError("Metrik perbandingan belum lengkap.")
+    comparison = {
+        "kmeans": {
+            "silhouette": float(metrics.loc["Silhouette", "K-Means"]),
+            "davies_bouldin": float(metrics.loc["Davies-Bouldin", "K-Means"]),
+            "calinski_harabasz": float(metrics.loc["Calinski-Harabasz", "K-Means"]),
+        },
+        "hierarchical": {
+            "silhouette": float(metrics.loc["Silhouette", "Hierarchical"]),
+            "davies_bouldin": float(metrics.loc["Davies-Bouldin", "Hierarchical"]),
+            "calinski_harabasz": float(metrics.loc["Calinski-Harabasz", "Hierarchical"]),
+        },
+    }
+
+    return {
+        "catalog": catalog.reset_index(drop=True),
+        "features": feature_values,
+        "feature_names": feature_names,
+        "comparison": comparison,
+        "adjusted_rand_index": float(adjusted_rand_score(kmeans_labels, hierarchical_labels)),
+        "hierarchical_metadata": hierarchical_payload,
+    }
+
+
+def _movie_record(row: pd.Series) -> dict[str, Any]:
+    return {
+        "source_id": str(row["source_id"]),
+        "title": str(row["title"]),
+        "content_type": str(row["content_type"]),
+        "audience_rating": _number(row["audience_rating"], 1),
+        "duration_minutes": _number(row["duration_minutes"], 1),
+        "genres": _split_genres(row["genres"]),
+        "age_rating": str(row["age_rating"]),
+        "cluster_kmeans": int(row["cluster_kmeans"]),
+        "cluster_hierarchical": int(row["cluster_hierarchical"]),
+    }
+
+
+def _cluster_profiles(catalog: pd.DataFrame, algorithm: str) -> list[dict[str, Any]]:
+    label_column = "cluster_kmeans" if algorithm == "kmeans" else "cluster_hierarchical"
+    profiles: list[dict[str, Any]] = []
+    for cluster_id, group in catalog.groupby(label_column, sort=True):
+        genre_counts: dict[str, int] = {}
+        for genres in group["genres"].dropna():
+            for genre in _split_genres(genres):
+                genre_counts[genre] = genre_counts.get(genre, 0) + 1
+        top_genres = [
+            {"genre": genre, "count": count}
+            for genre, count in sorted(genre_counts.items(), key=lambda item: (-item[1], item[0]))[:5]
+        ]
+        content_counts = group["content_type"].value_counts()
+        profiles.append({
+            "cluster": int(cluster_id),
+            "count": int(len(group)),
+            "movies": int(content_counts.get("Movie", 0)),
+            "series": int(content_counts.get("Series", 0)),
+            "average_rating": _number(group["audience_rating"].mean(), 3),
+            "average_duration_minutes": _number(group["duration_minutes"].mean(), 2),
+            "top_genres": top_genres,
+            "sample_titles": group["title"].head(5).astype(str).tolist(),
+        })
+    return profiles
+
+
+def _genre_summary(catalog: pd.DataFrame, limit: int = 12) -> list[dict[str, Any]]:
+    counts: dict[str, int] = {}
+    for value in catalog["genres"].dropna():
+        for genre in _split_genres(value):
+            counts[genre] = counts.get(genre, 0) + 1
+    return [
+        {"genre": genre, "count": count}
+        for genre, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]
+    ]
+
+
+app = FastAPI(
+    title="MovieAI API",
+    description="API baca-saja untuk katalog, hasil clustering, evaluasi, dan rekomendasi MovieAI.",
+    version="1.0.0",
+)
+
+default_origins = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("MOVIEAI_CORS_ORIGINS", default_origins).split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "movieai-api"}
+
+
+@app.get("/api/dashboard")
+def dashboard() -> dict[str, Any]:
+    store = load_store()
+    catalog: pd.DataFrame = store["catalog"]
+    type_counts = catalog["content_type"].value_counts()
+    return {
+        "summary": {
+            "total_titles": int(len(catalog)),
+            "movies": int(type_counts.get("Movie", 0)),
+            "series": int(type_counts.get("Series", 0)),
+            "average_rating": _number(catalog["audience_rating"].mean(), 3),
+            "average_duration_minutes": _number(catalog["duration_minutes"].mean(), 2),
+            "feature_count": len(store["feature_names"]),
+            "cluster_count": 3,
+        },
+        "genres": _genre_summary(catalog),
+        "clusters": {
+            "kmeans": _cluster_profiles(catalog, "kmeans"),
+            "hierarchical": _cluster_profiles(catalog, "hierarchical"),
+        },
+        "metrics": store["comparison"],
+        "adjusted_rand_index": round(store["adjusted_rand_index"], 6),
+        "methodology": {
+            "baseline_k": 3,
+            "hierarchical_linkage": "ward",
+            "distance_metric": "euclidean",
+            "silhouette_sample_size": min(2000, len(catalog)),
+            "silhouette_random_state": RANDOM_STATE,
+            "note": "Silhouette memakai sampel tetap; Davies-Bouldin dan Calinski-Harabasz memakai seluruh observasi.",
+        },
+    }
+
+
+@app.get("/api/catalog")
+def catalog(
+    q: str | None = Query(default=None, max_length=120),
+    content_type: str | None = Query(default=None, alias="type"),
+    genre: str | None = Query(default=None, max_length=60),
+    algorithm: str = Query(default="kmeans"),
+    cluster: int | None = Query(default=None, ge=0, le=5),
+    sort: str = Query(default="rating"),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+) -> dict[str, Any]:
+    if algorithm not in {"kmeans", "hierarchical"}:
+        raise HTTPException(status_code=400, detail="algorithm harus kmeans atau hierarchical.")
+    if sort not in {"rating", "title", "duration"}:
+        raise HTTPException(status_code=400, detail="sort harus rating, title, atau duration.")
+
+    data = load_store()["catalog"]
+    filtered = data
+    if q:
+        needle = q.strip().casefold()
+        if needle:
+            mask = (
+                filtered["title"].astype(str).str.casefold().str.contains(needle, regex=False)
+                | filtered["genres"].astype(str).str.casefold().str.contains(needle, regex=False)
+                | filtered["age_rating"].astype(str).str.casefold().str.contains(needle, regex=False)
+                | filtered["source_id"].astype(str).str.casefold().str.contains(needle, regex=False)
+            )
+            filtered = filtered.loc[mask]
+    if content_type:
+        value = content_type.strip().casefold()
+        if value in {"movie", "film"}:
+            filtered = filtered.loc[filtered["content_type"].eq("Movie")]
+        elif value in {"series", "serial", "tv"}:
+            filtered = filtered.loc[filtered["content_type"].eq("Series")]
+        else:
+            raise HTTPException(status_code=400, detail="type harus Movie atau Series.")
+    if genre:
+        genre_key = genre.strip().casefold()
+        filtered = filtered.loc[
+            filtered["genres"].apply(lambda value: genre_key in {item.casefold() for item in _split_genres(value)})
+        ]
+    label_column = "cluster_kmeans" if algorithm == "kmeans" else "cluster_hierarchical"
+    if cluster is not None:
+        filtered = filtered.loc[filtered[label_column].eq(cluster)]
+
+    sort_column = {
+        "rating": "audience_rating",
+        "title": "title",
+        "duration": "duration_minutes",
+    }[sort]
+    filtered = filtered.sort_values(
+        sort_column,
+        ascending=(sort == "title"),
+        kind="stable",
+    )
+    total = int(len(filtered))
+    page = filtered.iloc[offset:offset + limit]
+    return {
+        "items": [_movie_record(row) for _, row in page.iterrows()],
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "algorithm": algorithm,
+    }
+
+
+@app.get("/api/movies/{source_id}")
+def movie_detail(source_id: str) -> dict[str, Any]:
+    catalog_frame = load_store()["catalog"]
+    matches = catalog_frame.loc[catalog_frame["source_id"].astype(str).eq(source_id)]
+    if matches.empty:
+        raise HTTPException(status_code=404, detail="Judul tidak ditemukan.")
+    return _movie_record(matches.iloc[0])
+
+
+@app.get("/api/clusters/{algorithm}")
+def clusters(algorithm: str) -> dict[str, Any]:
+    if algorithm not in {"kmeans", "hierarchical"}:
+        raise HTTPException(status_code=404, detail="Algoritma tidak dikenal.")
+    profiles = _cluster_profiles(load_store()["catalog"], algorithm)
+    return {
+        "algorithm": algorithm,
+        "k": 3,
+        "total_titles": sum(item["count"] for item in profiles),
+        "profiles": profiles,
+    }
+
+
+@app.get("/api/comparison")
+def comparison() -> dict[str, Any]:
+    store = load_store()
+    return {
+        "k": 3,
+        "total_titles": len(store["catalog"]),
+        "metrics": store["comparison"],
+        "adjusted_rand_index": round(store["adjusted_rand_index"], 6),
+        "metric_definitions": {
+            "silhouette": "Lebih tinggi lebih baik; dihitung pada sampel tetap maksimal 2.000 observasi.",
+            "davies_bouldin": "Lebih rendah lebih baik; dihitung pada seluruh observasi.",
+            "calinski_harabasz": "Lebih tinggi lebih baik; dihitung pada seluruh observasi.",
+            "adjusted_rand_index": "Mengukur kesesuaian dua partisi; 1 berarti identik, nilai sekitar 0 berarti setara acak.",
+        },
+    }
+
+
+@app.get("/api/recommendations/{source_id}")
+def recommendations(
+    source_id: str,
+    algorithm: str = Query(default="kmeans"),
+    limit: int = Query(default=8, ge=1, le=20),
+) -> dict[str, Any]:
+    if algorithm not in {"kmeans", "hierarchical"}:
+        raise HTTPException(status_code=400, detail="algorithm harus kmeans atau hierarchical.")
+    store = load_store()
+    catalog_frame: pd.DataFrame = store["catalog"]
+    ids = catalog_frame["source_id"].astype(str).to_numpy()
+    selected = np.flatnonzero(ids == source_id)
+    if len(selected) != 1:
+        raise HTTPException(status_code=404, detail="Judul tidak ditemukan.")
+    target_index = int(selected[0])
+    label_column = "cluster_kmeans" if algorithm == "kmeans" else "cluster_hierarchical"
+    target_cluster = int(catalog_frame.iloc[target_index][label_column])
+    labels = catalog_frame[label_column].to_numpy(dtype=int)
+    candidate_indices = np.flatnonzero(labels == target_cluster)
+    candidate_indices = candidate_indices[candidate_indices != target_index]
+    if len(candidate_indices) == 0:
+        return {"source": _movie_record(catalog_frame.iloc[target_index]), "algorithm": algorithm, "cluster": target_cluster, "items": []}
+
+    similarities = cosine_similarity(
+        store["features"][target_index:target_index + 1],
+        store["features"][candidate_indices],
+    )[0]
+    order = np.argsort(similarities)[::-1][:limit]
+    output = []
+    for position in order:
+        row = catalog_frame.iloc[int(candidate_indices[position])]
+        record = _movie_record(row)
+        record["similarity_score"] = round(float((similarities[position] + 1) * 50), 1)
+        output.append(record)
+    return {
+        "source": _movie_record(catalog_frame.iloc[target_index]),
+        "algorithm": algorithm,
+        "cluster": target_cluster,
+        "items": output,
+        "score_note": "Skor kemiripan cosine dipetakan ke skala 0–100 dan bukan probabilitas.",
+    }
+
+
+@lru_cache(maxsize=512)
+def _tmdb_poster_lookup(title: str, content_type: str, token: str) -> str | None:
+    media = "tv" if content_type == "Series" else "movie"
+    try:
+        response = requests.get(
+            f"{TMDB_API_BASE}/search/{media}",
+            params={"query": title, "include_adult": "false", "language": "en-US"},
+            headers={"Authorization": f"Bearer {token}", "accept": "application/json"},
+            timeout=8,
+        )
+        response.raise_for_status()
+        results = response.json().get("results", [])
+        poster_path = results[0].get("poster_path") if results else None
+        return f"{TMDB_IMAGE_BASE}{poster_path}" if poster_path else None
+    except (requests.RequestException, ValueError, TypeError, KeyError):
+        return None
+
+
+@app.get("/api/poster")
+def poster(
+    title: str = Query(min_length=1, max_length=180),
+    content_type: str = Query(default="Movie"),
+) -> dict[str, Any]:
+    if content_type not in {"Movie", "Series"}:
+        raise HTTPException(status_code=400, detail="content_type harus Movie atau Series.")
+    token = os.getenv("TMDB_BEARER_TOKEN", "").strip()
+    if not token:
+        return {"poster_url": None, "configured": False}
+    return {
+        "poster_url": _tmdb_poster_lookup(title.strip(), content_type, token),
+        "configured": True,
+    }
