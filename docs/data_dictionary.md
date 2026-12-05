@@ -7,9 +7,9 @@ Dokumentasi ini menjelaskan kontrak dataset bersih `data/processed/movies_clean.
 - **Nama dataset sumber:** IMDb Most Popular Films and Series.
 - **Pengunggah yang tercantum:** Mazen Ramadan.
 - **Tautan sumber:** https://www.kaggle.com/datasets/mazenramadan/imdb-most-popular-films-and-series
-- **Lisensi:** pada pemeriksaan halaman sumber yang dicatat tim, lisensi tidak dinyatakan secara eksplisit. Status izin penggunaan belum dianggap terverifikasi. Periksa ketentuan Kaggle dan ketentuan pemilik dataset sebelum distribusi atau penggunaan di luar tugas akademik.
+- **Lisensi pada listing Kaggle:** metadata publik yang terindeks mencatat **CC0: Public Domain**. Catat bukti label lisensi yang tampil pada halaman Kaggle saat dataset diambil dan verifikasi ulang sebelum distribusi. Karena dataset memuat metadata yang bersumber dari IMDb, label CC0 dari pengunggah Kaggle tidak dengan sendirinya memastikan seluruh elemen pihak ketiga bebas dari hak atau ketentuan lain; penggunaan dan redistribusi tetap perlu mematuhi ketentuan sumber asal.
 - **Tanggal pengambilan:** November 2026, sesuai catatan proyek. Simpan bukti tanggal unduh atau metadata sumber bila tersedia.
-- **File mentah:** `data/raw/imdb.csv` berisi 6.178 baris dan 14 kolom, tersedia pada branch `feat/dataset-eda`, tetapi belum ada pada branch `main`. Notebook 01 menerima file dari `data/raw/imdb.csv`, `data/raw/imdb_raw.csv`, atau unggahan CSV di Google Colab. Lisensi/izin redistribusi belum terverifikasi; jangan menyalin file mentah ke `main` atau mendistribusikannya ulang sebelum ketentuannya dipastikan.
+- **File mentah:** `data/raw/imdb.csv` (6.178 baris dan 14 kolom); file ini sudah tersedia pada branch EDA. Notebook otomatis mencari `data/raw/imdb_raw.csv` terlebih dahulu, kemudian `data/raw/imdb.csv`. Pada Google Colab, notebook tetap menyediakan opsi unggah CSV jika file tidak ditemukan.
 - **File bersih:** `data/processed/movies_clean.csv`.
 - **Jumlah baris mentah yang tercatat:** 6.178 baris.
 - **Jumlah baris bersih pada snapshot ini:** 4.563 baris (73,86% dipertahankan; 1.615 baris dihapus).

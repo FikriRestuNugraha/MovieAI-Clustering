@@ -21,3 +21,7 @@ env/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Poster images & archives
+data/posters/
+*.zip

@@ -1,0 +1,81 @@
+name: Validate MovieAI EDA
+
+on:
+  push:
+    branches:
+      - feat/dataset-eda
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "notebooks/01_data_understanding.ipynb"
+      - "data/raw/**"
+      - "requirements.txt"
+      - ".github/workflows/validate-eda.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  eda-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Execute EDA notebook from a clean kernel
+        env:
+          MPLBACKEND: Agg
+        run: |
+          mkdir -p /tmp/movieai-eda
+          python -m jupyter nbconvert \
+            --to notebook \
+            --execute \
+            --ExecutePreprocessor.timeout=1200 \
+            --output=/tmp/movieai-eda/01_data_understanding.executed.ipynb \
+            notebooks/01_data_understanding.ipynb
+
+      - name: Validate exported dataset and visualization
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+
+          raw = Path("data/raw/imdb.csv")
+          clean = Path("data/processed/movies_clean.csv")
+          chart = Path("visualizations/eda_summary.png")
+
+          assert raw.exists(), f"Dataset mentah tidak ditemukan: {raw}"
+          assert clean.exists(), f"Dataset bersih tidak dibuat: {clean}"
+          assert chart.exists(), f"Visualisasi EDA tidak dibuat: {chart}"
+
+          df = pd.read_csv(clean, dtype={"source_id": "string"})
+          expected_columns = [
+              "source_id", "title", "content_type", "audience_rating",
+              "duration_minutes", "genres", "age_rating", "source_name", "source_url"
+          ]
+
+          assert df.shape == (4563, 9), df.shape
+          assert df.columns.tolist() == expected_columns
+          assert df["source_id"].notna().all() and df["source_id"].is_unique
+          assert df.isna().sum().sum() == 0
+          assert df["content_type"].isin(["Movie", "Series"]).all()
+          assert df["audience_rating"].between(0, 10).all()
+          assert df["duration_minutes"].gt(0).all()
+
+          print("PASS: dataset bersih 4.563 x 9")
+          print("PASS: source_id unik dan tidak ada missing value")
+          print("PASS: visualisasi EDA tersedia")
+          PY
