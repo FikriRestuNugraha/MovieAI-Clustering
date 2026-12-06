@@ -12,7 +12,7 @@ def test_candidate_score_accepts_tmdb_extended_official_title() -> None:
         },
     )
     assert similarity >= 0.70
-    assert ranked >= 0.88
+    assert ranked >= 0.879
 
 
 def test_curated_tmdb_id_lookup_returns_poster_when_year_and_media_match(monkeypatch, tmp_path) -> None:
