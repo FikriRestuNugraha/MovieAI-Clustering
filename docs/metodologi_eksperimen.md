@@ -17,6 +17,22 @@ Notebook dibuat sebagai eksperimen tambahan. Ia tidak menimpa label, matriks fit
 
 K-Means dan Ward Hierarchical diuji pada K=2 sampai K=10. K=3 dipakai sebagai nilai pembanding dengan baseline. Silhouette memakai sampel tetap maksimal 2.000 observasi (random_state=42), sedangkan Davies–Bouldin dan Calinski–Harabasz dihitung pada seluruh subset.
 
+## Baseline aplikasi K=3 dan pemilihan K penelitian
+
+Aplikasi React/API saat ini menampilkan label produksi dengan **K=3** untuk kedua algoritma. Nilai ini dipertahankan sebagai baseline eksplorasi agar pengguna dapat melihat satu kelompok yang didominasi serial dan dua kelompok film pada profil baseline lima fitur. **K=3 bukan klaim bahwa jumlah cluster ini paling optimal menurut metrik internal.**
+
+Pada eksperimen baseline lima fitur yang membandingkan kedua algoritma dengan prosedur evaluasi yang sama, **K=2 memperoleh nilai lebih baik daripada K=3 pada Silhouette, Davies–Bouldin, dan Calinski–Harabasz**. K=2 karena itu harus tetap dilaporkan sebagai kandidat kuat. K=3 dipakai di aplikasi untuk eksplorasi dan pembandingan konfigurasi yang sudah tersedia, bukan sebagai pemenang pemilihan K.
+
+Keputusan model akhir untuk penelitian empat variabel belum ditetapkan oleh baseline aplikasi. Gunakan eksperimen Movie dan Series terpisah serta validasi makna kolom durasi sebelum memutuskan model akhir. Jangan mengganti artefak produksi hanya berdasarkan hasil baseline lima fitur.
+
+### Konsistensi prosedur Silhouette
+
+Ada perbedaan prosedur pada artefak eksperimen:
+- `notebooks/03_kmeans.ipynb` menghitung Silhouette untuk pemindaian K=2–10 pada seluruh observasi.
+- `notebooks/04_hierarchical.ipynb`, `notebooks/05_comparison.ipynb`, serta eksperimen metodologi memakai sampel tetap maksimal 2.000 observasi dengan `random_state=42`.
+
+Karena itu, **jangan membandingkan langsung** nilai Silhouette dari `results/kmeans_k_selection.csv` dengan `results/metrics_comparison.csv`. Untuk perbandingan algoritma atau pemilihan K, kedua algoritma harus menggunakan matriks, subset, jumlah sampel, random state, dan prosedur evaluasi yang sama. Davies–Bouldin dan Calinski–Harabasz pada evaluasi baseline dihitung pada seluruh observasi.
+
 ## Cara menjalankan
 
 Dari root repository:
