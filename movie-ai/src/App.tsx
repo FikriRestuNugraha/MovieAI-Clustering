@@ -52,7 +52,8 @@ async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function Poster({ movie, enabled = true, large = false }: { movie: Movie; enabled?: boolean; large?: boolean }) {
+function Poster({ movie, enabled = true, large = false, algorithm = 'kmeans' }: { movie: Movie; enabled?: boolean; large?: boolean; algorithm?: Algorithm }) {
+  const clusterId = algorithm === 'kmeans' ? movie.cluster_kmeans : movie.cluster_hierarchical;
   const [url, setUrl] = useState<string | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => {
@@ -72,7 +73,7 @@ function Poster({ movie, enabled = true, large = false }: { movie: Movie; enable
       });
     return () => controller.abort();
   }, [enabled, movie.source_id, movie.title, movie.content_type]);
-  return <div className={'poster' + (large ? ' poster-large' : '')} style={{ '--accent': accent(movie.cluster_kmeans) } as CSSProperties}>
+  return <div className={'poster' + (large ? ' poster-large' : '')} style={{ '--accent': accent(clusterId) } as CSSProperties}>
     {url && !imageFailed ? <img src={url} alt={'Poster ' + movie.title} loading="lazy" onError={() => setImageFailed(true)} /> : <div className="poster-fallback"><Film size={large ? 34 : 25} /><small>{movie.content_type === 'Movie' ? 'FILM' : 'SERIES'}</small></div>}
     <span className="poster-rating"><Star size={11} fill="currentColor" /> {d(movie.audience_rating)}</span>
   </div>;
@@ -82,15 +83,16 @@ function ClusterTag({ id, algorithm = 'kmeans' }: { id: number; algorithm?: Algo
   return <span className="cluster-tag" style={{ '--accent': accent(id) } as CSSProperties}><i />{clusterName(id)} <small>{algorithm === 'kmeans' ? 'KM' : 'HC'}</small></span>;
 }
 
-function MovieCard({ movie, onDetail, onRecommend }: { movie: Movie; onDetail: (movie: Movie) => void; onRecommend: (movie: Movie) => void }) {
+function MovieCard({ movie, onDetail, onRecommend, algorithm = 'kmeans' }: { movie: Movie; onDetail: (movie: Movie) => void; onRecommend: (movie: Movie) => void; algorithm?: Algorithm }) {
+  const clusterId = algorithm === 'kmeans' ? movie.cluster_kmeans : movie.cluster_hierarchical;
   return <article className="movie-card">
-    <button className="poster-button" onClick={() => onDetail(movie)} aria-label={'Detail ' + movie.title}><Poster movie={movie} /></button>
+    <button className="poster-button" onClick={() => onDetail(movie)} aria-label={'Detail ' + movie.title}><Poster movie={movie} algorithm={algorithm} /></button>
     <div className="movie-info">
       <div className="movie-line"><span className="content-type">{movie.content_type === 'Movie' ? 'FILM' : 'SERIES'}</span><span className="rating"><Star size={11} fill="currentColor" />{d(movie.audience_rating)}</span></div>
       <button className="movie-name" onClick={() => onDetail(movie)}>{movie.title}</button>
       <p>{movie.genres.slice(0, 3).join(' · ')}</p>
       <div className="movie-meta"><span><Clock3 size={11} />{n(movie.duration_minutes)} mnt</span><span>{movie.age_rating}</span></div>
-      <div className="movie-footer"><ClusterTag id={movie.cluster_kmeans} /><button className="tiny-icon" onClick={() => onRecommend(movie)} title="Cari rekomendasi"><Sparkles size={14} /></button></div>
+      <div className="movie-footer"><ClusterTag id={clusterId} algorithm={algorithm} /><button className="tiny-icon" onClick={() => onRecommend(movie)} title="Cari rekomendasi"><Sparkles size={14} /></button></div>
     </div>
   </article>;
 }
@@ -215,7 +217,7 @@ export default function App() {
       <button className="reset-button" onClick={() => { setSearch(''); setType('all'); setGenre('all'); setAlgorithm('kmeans'); setCluster('all'); setSort('rating'); setOffset(0); }}>Reset</button>
     </section>
     <div className="catalog-count">{catalog ? <><b>{n(catalog.total)}</b> judul ditemukan</> : 'Memuat katalog'}<small>Halaman {Math.floor(offset / PAGE_SIZE) + 1} / {totalPages}</small></div>
-    {catalogLoading ? <div className="loading"><LoaderCircle className="spin" /> Memuat katalog...</div> : catalog?.items.length ? <><div className="movie-grid">{catalog.items.map((movie) => <MovieCard key={movie.source_id} movie={movie} onDetail={setDetail} onRecommend={recommend} />)}</div><div className="pagination"><button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}><ChevronLeft size={14} /> Sebelumnya</button><span>{n(offset + 1)}–{n(Math.min(offset + PAGE_SIZE, catalog.total))} dari {n(catalog.total)}</span><button disabled={offset + PAGE_SIZE >= catalog.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Berikutnya <ChevronRight size={14} /></button></div></> : <div className="empty-state"><Search /><b>Judul tidak ditemukan</b><span>Ubah kata kunci atau reset filter katalog.</span></div>}
+    {catalogLoading ? <div className="loading"><LoaderCircle className="spin" /> Memuat katalog...</div> : catalog?.items.length ? <><div className="movie-grid">{catalog.items.map((movie) => <MovieCard key={movie.source_id} movie={movie} onDetail={setDetail} onRecommend={recommend} algorithm={algorithm} />)}</div><div className="pagination"><button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}><ChevronLeft size={14} /> Sebelumnya</button><span>{n(offset + 1)}–{n(Math.min(offset + PAGE_SIZE, catalog.total))} dari {n(catalog.total)}</span><button disabled={offset + PAGE_SIZE >= catalog.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Berikutnya <ChevronRight size={14} /></button></div></> : <div className="empty-state"><Search /><b>Judul tidak ditemukan</b><span>Ubah kata kunci atau reset filter katalog.</span></div>}
   </div>;
 
   const clusterPage = (method: Algorithm) => {
@@ -224,6 +226,7 @@ export default function App() {
     const km = method === 'kmeans';
     return <div className="page-stack"><div className="page-intro"><span className="eyebrow">{km ? 'CENTROID-BASED MODEL' : 'AGGLOMERATIVE MODEL'}</span><h2>{km ? 'K-Means clustering' : 'Hierarchical clustering'}</h2><p>{km ? 'Pembagian data ke dalam tiga kelompok berdasarkan kedekatan terhadap centroid.' : 'Agglomerative clustering dengan Ward linkage dan Euclidean distance pada seluruh observasi.'}</p></div>
       <div className="model-strip"><div><small>Algoritma</small><b>{km ? 'K-Means' : 'Agglomerative'}</b></div><div><small>Jumlah cluster</small><b>K = 3</b></div><div><small>Observasi</small><b>4.563</b></div><div><small>Fitur numerik</small><b>53</b></div><div><small>Linkage</small><b>{km ? 'Centroid' : 'Ward'}</b></div></div>
+      <div className="method-note"><Info size={15} /><span>K=3 adalah baseline eksplorasi aplikasi, bukan klaim jumlah cluster paling optimal. Pada eksperimen baseline lima fitur, K=2 memperoleh hasil lebih baik pada ketiga metrik internal. K=3 dipertahankan agar kelompok serial tetap terpisah dan kelompok film dapat dieksplorasi lebih lanjut.</span></div>
       {metrics && <div className="metric-grid metric-three"><Metric icon={Activity} label="Silhouette" value={metrics.silhouette.toFixed(4)} hint="Lebih tinggi lebih baik" /><Metric icon={ShieldCheck} label="Davies–Bouldin" value={metrics.davies_bouldin.toFixed(4)} hint="Lebih rendah lebih baik" /><Metric icon={BarChart3} label="Calinski–Harabasz" value={n(Math.round(metrics.calinski_harabasz))} hint="Lebih tinggi lebih baik" /></div>}
       <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CLUSTER INTERPRETATION</span><h3>Karakteristik kelompok</h3></div><small>4.563 judul</small></div><Profiles profiles={profiles} total={dashboard?.summary.total_titles ?? 4563} onBrowse={(id) => browseCluster(method, id)} /></section>
       <div className="method-note"><Info size={15} /><span>{km ? 'Label K-Means dibaca langsung dari results/kmeans_results.csv.' : 'Label Hierarchical berasal dari AgglomerativeClustering K=3 pada seluruh observasi. Dendrogram hanya menggunakan sampel untuk visualisasi.'}</span></div>
@@ -250,7 +253,7 @@ export default function App() {
       <div className="recommend-search"><label>Cari judul acuan</label><div className="search-field"><Search size={14} /><input value={recommendSearch} onChange={(e) => setRecommendSearch(e.target.value)} placeholder="Ketik judul film atau serial..." /></div>{recommendMatches.length > 0 && <div className="suggestions">{recommendMatches.map((movie) => <button key={movie.source_id} onClick={() => { setRecommendSourceId(movie.source_id); setRecommendSearch(movie.title); setRecommendMatches([]); }}><span><b>{movie.title}</b><small>{movie.content_type} · {movie.source_id}</small></span><ArrowRight size={13} /></button>)}</div>}</div>
     </section>
     {recommendSource && <div className="source-selected"><div><small>JUDUL ACUAN</small><b>{recommendSource.title}</b><span>{recommendSource.content_type} · {recommendSource.genres.slice(0, 4).join(' · ')}</span></div><ClusterTag id={recommendAlgorithm === 'kmeans' ? recommendSource.cluster_kmeans : recommendSource.cluster_hierarchical} algorithm={recommendAlgorithm} /></div>}
-    {recommendLoading ? <div className="loading"><LoaderCircle className="spin" /> Menghitung kemiripan...</div> : recommendations ? <><div className="catalog-count"><b>{recommendations.items.length} rekomendasi</b><small>{clusterName(recommendations.cluster)}</small></div><div className="movie-grid">{recommendations.items.map((movie) => <article className="movie-card" key={movie.source_id}><Poster movie={movie} /><div className="movie-info"><div className="movie-line"><span className="content-type">{movie.content_type.toUpperCase()}</span><span className="rating"><Star size={11} fill="currentColor" />{d(movie.audience_rating)}</span></div><b className="movie-name-static">{movie.title}</b><p>{movie.genres.slice(0, 3).join(' · ')}</p><div className="similarity-value"><span>Cosine similarity</span><b>{d(movie.similarity_score ?? 0)}%</b></div><div className="bar-track"><span style={{ width: (movie.similarity_score ?? 0) + '%', background: '#4dd3a7' }} /></div></div></article>)}</div><div className="method-note"><Info size={15} /><span>{recommendations.score_note}</span></div></> : <div className="empty-state"><Search /><b>Pilih judul acuan</b><span>Gunakan pencarian di atas untuk memilih judul dari dataset penelitian.</span></div>}
+    {recommendLoading ? <div className="loading"><LoaderCircle className="spin" /> Menghitung kemiripan...</div> : recommendations ? <><div className="catalog-count"><b>{recommendations.items.length} rekomendasi</b><small>{clusterName(recommendations.cluster)}</small></div><div className="movie-grid">{recommendations.items.map((movie) => <article className="movie-card" key={movie.source_id}><Poster movie={movie} algorithm={recommendAlgorithm} /><div className="movie-info"><div className="movie-line"><span className="content-type">{movie.content_type.toUpperCase()}</span><span className="rating"><Star size={11} fill="currentColor" />{d(movie.audience_rating)}</span></div><b className="movie-name-static">{movie.title}</b><p>{movie.genres.slice(0, 3).join(' · ')}</p><div className="similarity-value"><span>Cosine similarity</span><b>{d(movie.similarity_score ?? 0)}%</b></div><div className="bar-track"><span style={{ width: (movie.similarity_score ?? 0) + '%', background: '#4dd3a7' }} /></div></div></article>)}</div><div className="method-note"><Info size={15} /><span>{recommendations.score_note}</span></div></> : <div className="empty-state"><Search /><b>Pilih judul acuan</b><span>Gunakan pencarian di atas untuk memilih judul dari dataset penelitian.</span></div>}
   </div>;
 
   const aboutPage = () => <div className="page-stack"><div className="page-intro"><span className="eyebrow">PROJECT DOCUMENTATION</span><h2>Tentang MovieAI</h2><p>Platform eksplorasi katalog film dan serial dengan pendekatan unsupervised learning.</p></div>
