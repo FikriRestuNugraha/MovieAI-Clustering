@@ -15,8 +15,6 @@ import pandas as pd
 import requests
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sklearn.metrics import adjusted_rand_score
-from sklearn.metrics.pairwise import cosine_similarity
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +29,61 @@ DEFAULT_PAGE_SIZE = 24
 MAX_PAGE_SIZE = 100
 TMDB_API_BASE = "https://api.themoviedb.org/3"
 TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500"
+
+
+def _adjusted_rand_index(labels_a: np.ndarray, labels_b: np.ndarray) -> float:
+    """Hitung Adjusted Rand Index dengan NumPy tanpa dependensi scikit-learn."""
+    labels_a = np.asarray(labels_a)
+    labels_b = np.asarray(labels_b)
+    if labels_a.ndim != 1 or labels_b.ndim != 1 or labels_a.shape != labels_b.shape:
+        raise ValueError("Kedua array label harus satu dimensi dengan panjang yang sama.")
+
+    n_samples = labels_a.size
+    if n_samples < 2:
+        return 1.0
+
+    _, codes_a = np.unique(labels_a, return_inverse=True)
+    _, codes_b = np.unique(labels_b, return_inverse=True)
+    contingency = np.zeros(
+        (int(codes_a.max()) + 1, int(codes_b.max()) + 1),
+        dtype=np.int64,
+    )
+    np.add.at(contingency, (codes_a, codes_b), 1)
+
+    def pair_count(values: np.ndarray) -> float:
+        values = np.asarray(values, dtype=np.float64)
+        return float(np.sum(values * (values - 1.0) / 2.0))
+
+    index = pair_count(contingency)
+    sum_rows = pair_count(contingency.sum(axis=1))
+    sum_columns = pair_count(contingency.sum(axis=0))
+    total_pairs = n_samples * (n_samples - 1) / 2.0
+    expected_index = sum_rows * sum_columns / total_pairs
+    maximum_index = (sum_rows + sum_columns) / 2.0
+    denominator = maximum_index - expected_index
+
+    if denominator == 0:
+        return 1.0
+    return float((index - expected_index) / denominator)
+
+
+def _cosine_similarities(query: np.ndarray, candidates: np.ndarray) -> np.ndarray:
+    """Hitung cosine similarity untuk satu vektor terhadap beberapa kandidat."""
+    query = np.asarray(query, dtype=np.float64).reshape(-1)
+    candidates = np.asarray(candidates, dtype=np.float64)
+    if candidates.ndim != 2 or candidates.shape[1] != query.size:
+        raise ValueError("Dimensi matriks kandidat tidak cocok dengan vektor query.")
+
+    query_norm = float(np.linalg.norm(query))
+    candidate_norms = np.linalg.norm(candidates, axis=1)
+    denominators = candidate_norms * query_norm
+    dot_products = candidates @ query
+    return np.divide(
+        dot_products,
+        denominators,
+        out=np.zeros_like(dot_products, dtype=np.float64),
+        where=denominators > 0,
+    )
 
 
 def _split_genres(value: Any) -> list[str]:
@@ -157,7 +210,7 @@ def load_store() -> dict[str, Any]:
         "features": feature_values,
         "feature_names": feature_names,
         "comparison": comparison,
-        "adjusted_rand_index": float(adjusted_rand_score(kmeans_labels, hierarchical_labels)),
+        "adjusted_rand_index": float(_adjusted_rand_index(kmeans_labels, hierarchical_labels)),
         "hierarchical_metadata": hierarchical_payload,
     }
 
@@ -400,10 +453,10 @@ def recommendations(
     if len(candidate_indices) == 0:
         return {"source": _movie_record(catalog_frame.iloc[target_index]), "algorithm": algorithm, "cluster": target_cluster, "items": []}
 
-    similarities = cosine_similarity(
-        store["features"][target_index:target_index + 1],
+    similarities = _cosine_similarities(
+        store["features"][target_index],
         store["features"][candidate_indices],
-    )[0]
+    )
     order = np.argsort(similarities)[::-1][:limit]
     output = []
     for position in order:
