@@ -2,7 +2,7 @@
 """Apply only explicitly approved TMDB poster candidates to a manifest copy.
 
 Usage (from repository root):
-    python apply_poster_manifest_patch.py \
+    python api/apply_poster_manifest_patch.py \
         --manifest data/processed/poster_manifest.csv \
         --patch data/processed/poster_manifest_patch_template.csv \
         --output data/processed/poster_manifest_patched.csv
