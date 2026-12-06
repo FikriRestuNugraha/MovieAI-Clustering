@@ -73,12 +73,14 @@ def test_tmdb_poster_lookup_selects_best_matching_result(monkeypatch) -> None:
             return {
                 "results": [
                     {
+                        "id": 370171,
                         "title": "The Time to Die",
                         "release_date": "2020-01-01",
                         "poster_path": "/wrong-poster.jpg",
                         "popularity": 100,
                     },
                     {
+                        "id": 370172,
                         "title": "No Time to Die",
                         "release_date": "2021-10-08",
                         "poster_path": "/correct-poster.jpg",
@@ -114,6 +116,7 @@ def test_tmdb_series_poster_uses_tv_search(monkeypatch) -> None:
             return {
                 "results": [
                     {
+                        "id": 97546,
                         "name": "Ted Lasso",
                         "first_air_date": "2020-10-01",
                         "poster_path": "/ted-lasso.jpg",
