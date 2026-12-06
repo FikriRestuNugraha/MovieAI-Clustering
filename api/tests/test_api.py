@@ -1,5 +1,5 @@
+from api.build_poster_manifest import omdb_poster as build_omdb_poster
 from fastapi.testclient import TestClient
-
 from api import main as api_main
 from api.main import app, load_store
 
@@ -199,7 +199,7 @@ def test_omdb_poster_lookup_uses_title_year_and_media_type(monkeypatch) -> None:
 def test_poster_endpoint_uses_manifest_before_external_apis(monkeypatch, tmp_path) -> None:
     manifest = tmp_path / "poster_manifest.csv"
     manifest.write_text(
-        "source_id,poster_url,provider,status\\nIMDB_0001,https://img.example/a.jpg,TMDB,found\\n",
+        "source_id,poster_url,provider,status\nIMDB_0001,https://img.example/a.jpg,TMDB,found\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(api_main, "POSTER_MANIFEST_PATH", manifest)
@@ -231,3 +231,71 @@ def test_poster_endpoint_falls_back_to_omdb(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json()["poster_url"] == "https://img.example/fallback.jpg"
     assert response.json()["provider"] == "OMDb"
+def test_omdb_poster_lookup_retries_without_year(monkeypatch):
+    api_main._omdb_poster_lookup.cache_clear()
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.payload
+
+    responses = [
+        {"Response": "False", "Error": "Movie not found!"},
+        {"Response": "True", "Poster": "https://img.example/dune.jpg"},
+    ]
+
+    def fake_get(url, params, timeout):
+        calls.append(params.copy())
+        return FakeResponse(responses[len(calls) - 1])
+
+    monkeypatch.setattr(api_main.requests, "get", fake_get)
+
+    result = api_main._omdb_poster_lookup(
+        "Dune (2021)", "Movie", "test-key"
+    )
+    api_main._omdb_poster_lookup.cache_clear()
+
+    assert result == "https://img.example/dune.jpg"
+    assert len(calls) == 2
+    assert calls[0]["y"] == "2021"
+    assert "y" not in calls[1]
+
+
+def test_manifest_omdb_poster_retries_without_year(monkeypatch):
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.payload
+
+    responses = [
+        {"Response": "False", "Error": "Movie not found!"},
+        {"Response": "True", "Poster": "https://img.example/dune.jpg"},
+    ]
+
+    def fake_get(url, params, timeout):
+        calls.append(params.copy())
+        return FakeResponse(responses[len(calls) - 1])
+
+    monkeypatch.setattr(api_main.requests, "get", fake_get)
+
+    result = build_omdb_poster(
+        "Dune (2021)", "Movie", "test-key"
+    )
+
+    assert result == "https://img.example/dune.jpg"
+    assert len(calls) == 2
+    assert calls[0]["y"] == "2021"
+    assert "y" not in calls[1]

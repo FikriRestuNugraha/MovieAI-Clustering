@@ -24,24 +24,52 @@ FIELDS = ["source_id", "title", "content_type", "poster_url", "provider", "statu
 
 
 def omdb_poster(title: str, content_type: str, api_key: str) -> str | None:
-    clean_title = re.sub(r"\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
-    year_match = re.search(r"\(((?:18|19|20)\\d{2})\\)\\s*$", title.strip())
-    params: dict[str, str] = {
+    clean_title = re.sub(
+        r"\s*\((?:18|19|20)\d{2}\)\s*$",
+        "",
+        title.strip(),
+    )
+    year_match = re.search(r"\(((?:18|19|20)\d{2})\)\s*$", title.strip())
+
+    base_params = {
         "apikey": api_key,
-        "t": clean_title or title,
+        "t": clean_title or title.strip(),
         "type": "series" if content_type == "Series" else "movie",
     }
+
+    attempts = []
     if year_match:
-        params["y"] = year_match.group(1)
-    try:
-        response = requests.get("https://www.omdbapi.com/", params=params, timeout=15)
-        response.raise_for_status()
-        payload = response.json()
-        poster = payload.get("Poster") if payload.get("Response") == "True" else None
-        if isinstance(poster, str) and poster.startswith("https://") and poster != "N/A":
-            return poster
-    except (requests.RequestException, ValueError, TypeError):
-        return None
+        attempts.append({**base_params, "y": year_match.group(1)})
+
+    # Percobaan kedua tanpa tahun jika pencarian pertama gagal.
+    attempts.append(base_params)
+
+    for params in attempts:
+        try:
+            response = requests.get(
+                "https://www.omdbapi.com/",
+                params=params,
+                timeout=15,
+            )
+            response.raise_for_status()
+            payload = response.json()
+
+            poster = (
+                payload.get("Poster")
+                if payload.get("Response") == "True"
+                else None
+            )
+
+            if (
+                isinstance(poster, str)
+                and poster.startswith("https://")
+                and poster != "N/A"
+            ):
+                return poster
+
+        except (requests.RequestException, ValueError, TypeError):
+            continue
+
     return None
 
 

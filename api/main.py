@@ -539,26 +539,53 @@ def _load_poster_manifest() -> dict[str, dict[str, str]]:
 
 @lru_cache(maxsize=2048)
 def _omdb_poster_lookup(title: str, content_type: str, api_key: str) -> str | None:
-    clean_title = re.sub(r"\s*\\((?:18|19|20)\\d{2}\\)\\s*$", "", title.strip())
+    clean_title = re.sub(
+        r"\s*\((?:18|19|20)\d{2}\)\s*$",
+        "",
+        title.strip(),
+    )
     year = _poster_title_year(title)
-    params: dict[str, str] = {
+
+    base_params = {
         "apikey": api_key,
         "t": clean_title or title.strip(),
         "type": "series" if content_type == "Series" else "movie",
     }
-    if year:
-        params["y"] = year
-    try:
-        response = requests.get("https://www.omdbapi.com/", params=params, timeout=12)
-        response.raise_for_status()
-        payload = response.json()
-        poster_url = payload.get("Poster") if payload.get("Response") == "True" else None
-        if isinstance(poster_url, str) and poster_url.startswith("https://") and poster_url != "N/A":
-            return poster_url
-    except (requests.RequestException, ValueError, TypeError, KeyError):
-        return None
-    return None
 
+    attempts = []
+    if year:
+        attempts.append({**base_params, "y": year})
+
+    # Percobaan kedua tanpa tahun jika pencarian pertama gagal.
+    attempts.append(base_params)
+
+    for params in attempts:
+        try:
+            response = requests.get(
+                "https://www.omdbapi.com/",
+                params=params,
+                timeout=12,
+            )
+            response.raise_for_status()
+            payload = response.json()
+
+            poster_url = (
+                payload.get("Poster")
+                if payload.get("Response") == "True"
+                else None
+            )
+
+            if (
+                isinstance(poster_url, str)
+                and poster_url.startswith("https://")
+                and poster_url != "N/A"
+            ):
+                return poster_url
+
+        except (requests.RequestException, ValueError, TypeError, KeyError):
+            continue
+
+    return None
 
 @app.get("/api/poster")
 def poster(
