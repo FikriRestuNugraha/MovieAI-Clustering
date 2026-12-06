@@ -69,7 +69,7 @@ Gunakan Python 3.11 atau lebih baru. Dari root repository:
 python -m venv .venv
 # Aktifkan virtual environment sesuai sistem operasi
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python -m jupyter lab
 ```
 
