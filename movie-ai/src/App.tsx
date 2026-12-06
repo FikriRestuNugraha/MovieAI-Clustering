@@ -71,7 +71,7 @@ function Poster({ movie, enabled = true, large = false }: { movie: Movie; enable
         }
       });
     return () => controller.abort();
-  }, [enabled, movie.title, movie.content_type]);
+  }, [enabled, movie.source_id, movie.title, movie.content_type]);
   return <div className={'poster' + (large ? ' poster-large' : '')} style={{ '--accent': accent(movie.cluster_kmeans) } as CSSProperties}>
     {url && !imageFailed ? <img src={url} alt={'Poster ' + movie.title} loading="lazy" onError={() => setImageFailed(true)} /> : <div className="poster-fallback"><Film size={large ? 34 : 25} /><small>{movie.content_type === 'Movie' ? 'FILM' : 'SERIES'}</small></div>}
     <span className="poster-rating"><Star size={11} fill="currentColor" /> {d(movie.audience_rating)}</span>
