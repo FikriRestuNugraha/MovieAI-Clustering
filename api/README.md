@@ -48,6 +48,20 @@ Poster diminta melalui backend agar token tidak pernah masuk ke bundle JavaScrip
 
 Tanpa token, endpoint poster mengembalikan `poster_url: null`; katalog dan seluruh hasil clustering tetap berfungsi.
 
+### Peningkatan pencarian poster
+
+- `api/poster_tmdb_overrides.json` berisi 54 pasangan TMDB yang telah diperiksa berdasarkan identitas judul, jenis konten, dan tahun. Backend mengambil detail berdasarkan TMDB ID lalu memvalidasi jenis media, ID, tahun, dan `poster_path` sebelum mengembalikan gambar.
+- Pasangan terkurasi hanya dipakai untuk pengambilan poster; file ini tidak mengubah `poster_manifest.csv`, label cluster, feature matrix, ataupun model.
+- Jika tidak ada pasangan terkurasi yang lolos validasi, backend mencoba beberapa query (judul kanonis/alias lalu judul dataset) dan memilih hasil dengan skor judul serta sinyal tahun. Pencarian tetap dibatasi ke endpoint `movie` atau `tv` sesuai `content_type`.
+- Saat menjalankan ulang pengayaan, gunakan file keluaran terpisah agar manifest lama tetap aman:
+
+```powershell
+python -m api.build_poster_manifest --resume-from data/processed/poster_manifest.csv --output data/processed/poster_manifest_retry.csv --delay 0.30
+```
+
+Perintah tersebut mempertahankan semua baris `found` dari manifest sumber, mencoba kembali baris yang belum ditemukan, lalu menulis hasil ke `poster_manifest_retry.csv`. Periksa jumlah baris dan kandidat baru sebelum mengganti manifest aktif.
+
+
 ## CORS
 
 Secara default, API mengizinkan Vite lokal pada port 5173 dan preview pada port 4173. Untuk deployment, set `MOVIEAI_CORS_ORIGINS` sebagai daftar origin dipisahkan koma, misalnya `https://movieai.example.com`.
