@@ -151,7 +151,7 @@ def test_poster_endpoint_uses_server_token(monkeypatch) -> None:
     monkeypatch.setattr(
         api_main,
         "_tmdb_poster_lookup",
-        lambda title, content_type, token: "https://image.tmdb.org/t/p/w500/dune.jpg",
+        lambda title, content_type, token, source_id=None: "https://image.tmdb.org/t/p/w500/dune.jpg",
     )
 
     response = client.get(
