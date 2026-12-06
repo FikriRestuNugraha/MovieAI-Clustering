@@ -1,6 +1,6 @@
 # Evaluasi Hasil Eksperimen Metodologi MovieAI
 
-> Status: evaluasi awal berdasarkan keluaran notebook yang telah dijalankan secara lokal. Angka perlu dicocokkan kembali dengan CSV hasil eksperimen sebelum laporan akhir atau keputusan model dipublikasikan.
+> Status: angka pada ringkasan eksperimen final telah dicocokkan dengan artefak CSV/JSON yang tersedia di repository. Namun, pemilihan model akhir tetap memerlukan konsistensi prosedur evaluasi dan keputusan metodologi penelitian. Khusus Silhouette, pemindaian K-Means pada notebook 03 memakai seluruh observasi, sedangkan notebook 04/05 memakai sampel tetap maksimal 2.000; nilai dari kedua prosedur tidak boleh dibandingkan langsung.
 
 ## 1. Tujuan evaluasi
 
@@ -39,6 +39,21 @@ Notebook menguji K=2 sampai K=10. Silhouette tertinggi yang dilaporkan untuk eks
 | Series | Hierarchical | 6 | 0,2084 |
 
 Nilai di atas merupakan hasil model empat variabel sebelum alternatif tanpa `age_rating` dipilih ulang. Silhouette tertinggi adalah petunjuk, bukan satu-satunya dasar penentuan K.
+
+### Baseline lima fitur yang sedang dipakai aplikasi (K=3)
+
+Aplikasi produksi masih menggunakan lima kelompok fitur: `content_type`, `audience_rating`, `duration_minutes`, `genres`, dan `age_rating`. Untuk baseline ini, hasil eksperimen dengan prosedur evaluasi yang sama menunjukkan K=2 lebih baik daripada K=3 pada ketiga metrik internal:
+
+| Algoritma | K | Silhouette (sampel tetap 2.000) | Davies–Bouldin | Calinski–Harabasz |
+|---|---:|---:|---:|---:|
+| K-Means | 2 | 0,3481 | 1,1523 | 2.416,81 |
+| K-Means | 3 | 0,2472 | 1,5268 | 1.967,03 |
+| Hierarchical | 2 | 0,3478 | 1,1586 | 2.408,05 |
+| Hierarchical | 3 | 0,2254 | 1,6558 | 1.828,96 |
+
+K=3 dipertahankan pada aplikasi sebagai **baseline eksplorasi dan konfigurasi bersama**, bukan karena mempunyai metrik internal terbaik. Profil K=3 memberi satu kelompok yang didominasi serial dan dua kelompok film sehingga pengguna dapat menelusuri pemisahan tambahan pada kelompok film. Untuk laporan penelitian, K=2 tetap harus dibahas sebagai kandidat yang lebih baik menurut metrik internal pada baseline lima fitur.
+
+Catatan: nilai Silhouette pada tabel ini berasal dari prosedur sampel tetap maksimal 2.000 observasi (`random_state=42`), sedangkan Davies–Bouldin dan Calinski–Harabasz dihitung pada seluruh 4.563 observasi.
 
 ### Alternatif tanpa fitur age_rating
 
