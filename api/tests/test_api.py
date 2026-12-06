@@ -36,6 +36,18 @@ def test_catalog_filters_and_paginates() -> None:
     assert all(item["content_type"] == "Movie" for item in payload["items"])
 
 
+def test_catalog_hierarchical_filter_uses_hierarchical_labels() -> None:
+    response = client.get(
+        "/api/catalog",
+        params={"algorithm": "hierarchical", "cluster": 1, "limit": 100},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["algorithm"] == "hierarchical"
+    assert payload["total"] > 0
+    assert all(item["cluster_hierarchical"] == 1 for item in payload["items"])
+
+
 def test_comparison_contains_validated_metrics() -> None:
     response = client.get("/api/comparison")
     assert response.status_code == 200
