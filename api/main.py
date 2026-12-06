@@ -433,9 +433,35 @@ def _poster_title_year(value: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _poster_candidate_score(target_title: str, candidate: dict[str, Any]) -> tuple[float, float]:
-    """Nilai kemiripan judul memakai judul lokal maupun judul asli TMDB."""
-    target = _normalize_poster_title(target_title)
+POSTER_TMDB_OVERRIDES_PATH = PROJECT_ROOT / "api" / "poster_tmdb_overrides.json"
+
+
+@lru_cache(maxsize=1)
+def _load_poster_tmdb_overrides() -> dict[str, dict[str, Any]]:
+    """Muat pasangan TMDB terkurasi; file ini terpisah dari manifest runtime."""
+    if not POSTER_TMDB_OVERRIDES_PATH.exists():
+        return {}
+    try:
+        payload = json.loads(POSTER_TMDB_OVERRIDES_PATH.read_text(encoding="utf-8"))
+        matches = payload.get("matches", {}) if isinstance(payload, dict) else {}
+        if not isinstance(matches, dict):
+            return {}
+        return {
+            str(source_id): value
+            for source_id, value in matches.items()
+            if isinstance(value, dict)
+        }
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _poster_candidate_score(
+    target_title: str,
+    candidate: dict[str, Any],
+    match_title: str | None = None,
+) -> tuple[float, float]:
+    """Skor judul lokal/alias terhadap judul TMDB; tahun hanya sinyal pengurutan."""
+    target = _normalize_poster_title(match_title or target_title)
     aliases = [
         candidate.get("title"),
         candidate.get("original_title"),
@@ -460,58 +486,165 @@ def _poster_candidate_score(target_title: str, candidate: dict[str, Any]) -> tup
             if target_tokens and candidate_tokens
             else 0.0
         )
-        best_similarity = max(best_similarity, sequence_score, overlap_score)
+        # Judul TMDB kadang menambahkan subjudul resmi, atau menyimpan judul pendek.
+        prefix_score = (
+            0.70
+            if len(target_tokens) >= 2
+            and (
+                candidate_title.startswith(target + " ")
+                or target.startswith(candidate_title + " ")
+            )
+            else 0.0
+        )
+        best_similarity = max(best_similarity, sequence_score, overlap_score, prefix_score)
 
     target_year = _poster_title_year(target_title)
     date_value = str(candidate.get("release_date") or candidate.get("first_air_date") or "")
     candidate_year = date_value[:4] if len(date_value) >= 4 and date_value[:4].isdigit() else None
     ranked_score = best_similarity
     if target_year and candidate_year:
-        ranked_score += 0.18 if target_year == candidate_year else -0.12
+        if target_year == candidate_year:
+            ranked_score += 0.18
+        elif abs(int(target_year) - int(candidate_year)) <= 1:
+            ranked_score += 0.02
+        else:
+            ranked_score -= 0.10
     return ranked_score, best_similarity
 
 
-@lru_cache(maxsize=2048)
-def _tmdb_poster_lookup(title: str, content_type: str, token: str) -> str | None:
-    """Cari poster TMDB dengan memilih kandidat paling mirip yang memiliki poster."""
-    media = "tv" if content_type == "Series" else "movie"
-    search_title = re.sub(r"\s*\((?:18|19|20)\d{2}\)\s*$", "", title.strip())
+@lru_cache(maxsize=512)
+def _tmdb_poster_by_id_lookup(
+    media: str,
+    tmdb_id: int,
+    expected_year: int,
+    token: str,
+) -> str | None:
+    """Ambil poster dari entitas TMDB terkurasi dan validasi tahun rilisnya."""
+    if media not in {"movie", "tv"}:
+        return None
     try:
         response = requests.get(
-            f"{TMDB_API_BASE}/search/{media}",
-            params={
-                "query": search_title or title.strip(),
-                "include_adult": "false",
-                "language": "en-US",
-                "page": 1,
-            },
+            f"{TMDB_API_BASE}/{media}/{tmdb_id}",
+            params={"language": "en-US"},
             headers={"Authorization": f"Bearer {token}", "accept": "application/json"},
             timeout=12,
         )
         response.raise_for_status()
         payload = response.json()
-        results = payload.get("results", []) if isinstance(payload, dict) else []
-        candidates: list[tuple[float, float, float, str]] = []
-        for item in results:
-            if not isinstance(item, dict):
-                continue
-            poster_path = item.get("poster_path")
-            if not isinstance(poster_path, str) or not poster_path.startswith("/"):
-                continue
-            ranked_score, similarity = _poster_candidate_score(title, item)
-            # Hindari memasangkan poster dari judul yang hanya kebetulan mirip.
-            if similarity < 0.62 or ranked_score < 0.68:
-                continue
-            popularity = float(item.get("popularity") or 0)
-            candidates.append((ranked_score, similarity, popularity, poster_path))
-
-        if not candidates:
+        if not isinstance(payload, dict) or int(payload.get("id", -1)) != int(tmdb_id):
             return None
-        candidates.sort(key=lambda candidate: (candidate[0], candidate[1], candidate[2]), reverse=True)
-        return f"{TMDB_IMAGE_BASE}{candidates[0][3]}"
+        date_value = str(payload.get("release_date") if media == "movie" else payload.get("first_air_date") or "")
+        candidate_year = date_value[:4] if len(date_value) >= 4 and date_value[:4].isdigit() else None
+        if not candidate_year or candidate_year != str(expected_year):
+            return None
+        poster_path = payload.get("poster_path")
+        if not isinstance(poster_path, str) or not poster_path.startswith("/"):
+            return None
+        return f"{TMDB_IMAGE_BASE}{poster_path}"
     except (requests.RequestException, ValueError, TypeError, KeyError):
         return None
 
+
+def _poster_search_queries(title: str, override: dict[str, Any] | None) -> list[str]:
+    clean_title = re.sub(r"\s*\((?:18|19|20)\d{2}\)\s*$", "", title.strip())
+    candidates: list[str] = []
+    if override:
+        aliases = override.get("search_aliases", [])
+        if isinstance(aliases, list):
+            candidates.extend(str(value).strip() for value in aliases if isinstance(value, str) and value.strip())
+        canonical_title = override.get("canonical_title")
+        if isinstance(canonical_title, str) and canonical_title.strip():
+            candidates.append(canonical_title.strip())
+    candidates.append(clean_title or title.strip())
+
+    queries: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        normalized = _normalize_poster_title(candidate)
+        if normalized and normalized not in seen:
+            queries.append(candidate)
+            seen.add(normalized)
+        if len(queries) >= 4:
+            break
+    return queries
+
+
+@lru_cache(maxsize=2048)
+def _tmdb_poster_lookup(
+    title: str,
+    content_type: str,
+    token: str,
+    source_id: str | None = None,
+) -> str | None:
+    """Cari poster via pasangan TMDB terkurasi, lalu beberapa query fallback."""
+    media = "tv" if content_type == "Series" else "movie"
+    override = _load_poster_tmdb_overrides().get(source_id or "")
+
+    # Jalur paling akurat: ID TMDB yang telah dicocokkan dengan tahun dan jenis konten.
+    if override:
+        override_media = str(override.get("media") or "")
+        override_id = override.get("tmdb_id")
+        override_year = override.get("year")
+        source_year = _poster_title_year(title)
+        if (
+            override_media == media
+            and isinstance(override_id, int)
+            and isinstance(override_year, int)
+            and source_year == str(override_year)
+        ):
+            poster_url = _tmdb_poster_by_id_lookup(media, override_id, override_year, token)
+            if poster_url:
+                return poster_url
+
+    candidates_by_id: dict[int, tuple[float, float, int, float, str]] = {}
+    for query in _poster_search_queries(title, override):
+        try:
+            response = requests.get(
+                f"{TMDB_API_BASE}/search/{media}",
+                params={
+                    "query": query,
+                    "include_adult": "false",
+                    "language": "en-US",
+                    "page": 1,
+                },
+                headers={"Authorization": f"Bearer {token}", "accept": "application/json"},
+                timeout=12,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            results = payload.get("results", []) if isinstance(payload, dict) else []
+            for item in results:
+                if not isinstance(item, dict):
+                    continue
+                poster_path = item.get("poster_path")
+                tmdb_id = item.get("id")
+                if (
+                    not isinstance(poster_path, str)
+                    or not poster_path.startswith("/")
+                    or not isinstance(tmdb_id, int)
+                ):
+                    continue
+                ranked_score, similarity = _poster_candidate_score(title, item, match_title=query)
+                # Tahun cocok dapat meloloskan variasi judul; judul sangat mirip tetap boleh
+                # dipakai saat data tahun sumber tidak konsisten, tetapi media tetap dibatasi.
+                if similarity < 0.62:
+                    continue
+                date_value = str(item.get("release_date") or item.get("first_air_date") or "")
+                candidate_year = date_value[:4] if len(date_value) >= 4 and date_value[:4].isdigit() else ""
+                target_year = _poster_title_year(title) or ""
+                exact_year = int(bool(target_year and candidate_year == target_year))
+                popularity = float(item.get("popularity") or 0)
+                score = (ranked_score, similarity, exact_year, popularity, poster_path)
+                previous = candidates_by_id.get(tmdb_id)
+                if previous is None or score[:4] > previous[:4]:
+                    candidates_by_id[tmdb_id] = score
+        except (requests.RequestException, ValueError, TypeError, KeyError):
+            continue
+
+    if not candidates_by_id:
+        return None
+    best = max(candidates_by_id.values(), key=lambda candidate: candidate[:4])
+    return f"{TMDB_IMAGE_BASE}{best[4]}"
 
 POSTER_MANIFEST_PATH = PROJECT_ROOT / "data" / "processed" / "poster_manifest.csv"
 
@@ -609,7 +742,10 @@ def poster(
 
     tmdb_token = os.getenv("TMDB_BEARER_TOKEN", "").strip()
     omdb_key = os.getenv("OMDB_API_KEY", "").strip()
-    poster_url = _tmdb_poster_lookup(title.strip(), content_type, tmdb_token) if tmdb_token else None
+    poster_url = (
+        _tmdb_poster_lookup(title.strip(), content_type, tmdb_token, source_id=source_id)
+        if tmdb_token else None
+    )
     provider = "TMDB" if poster_url else None
     if not poster_url and omdb_key:
         poster_url = _omdb_poster_lookup(title.strip(), content_type, omdb_key)
