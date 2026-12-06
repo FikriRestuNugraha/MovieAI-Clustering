@@ -87,6 +87,8 @@ def test_curated_tmdb_id_lookup_rejects_wrong_year(monkeypatch) -> None:
 
 def test_poster_endpoint_passes_source_id_to_tmdb_lookup(monkeypatch) -> None:
     monkeypatch.setenv("TMDB_BEARER_TOKEN", "test-token")
+    # Isolate the live-lookup path from whichever records happen to be in the manifest.
+    monkeypatch.setattr(api_main, "_load_poster_manifest", lambda: {})
     received = {}
 
     def fake_lookup(title, content_type, token, source_id=None):
