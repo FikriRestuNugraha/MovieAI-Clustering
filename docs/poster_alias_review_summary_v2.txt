@@ -1,0 +1,28 @@
+RINGKASAN REVIEW POSTER ALIAS V2
+Total record review: 131
+Approval YES: 0
+Approval NO: 131
+
+LIKELY_ALIAS_YEAR_METADATA_CONFLICT: 46
+LIKELY_MATCH_ALTERNATE_FULL_TITLE: 1
+LIKELY_MATCH_ALTERNATE_TITLE_FESTIVAL_YEAR: 1
+LIKELY_MATCH_METADATA_VISUAL_CHECK: 72
+LIKELY_MATCH_ORIGINAL_TITLE: 2
+LIKELY_MATCH_SAME_SERIES_RENAMED: 1
+LIKELY_MATCH_SHORT_DISPLAY_TITLE: 1
+MANUAL_REVIEW_AMBIGUOUS_DAREDEVIL: 1
+MANUAL_REVIEW_AMBIGUOUS_SCREAM: 1
+MANUAL_REVIEW_FRANCHISE_ANTHOLOGY: 1
+MANUAL_REVIEW_PARENT_SERIES_SEASON_ART: 1
+REPLACE_SELECTED_CANDIDATE: 1
+REPLACE_WITH_MAIN_SPARTACUS_SERIES: 1
+REQUERY_TMDb_POSTER_FOR_CORRECT_MOVIE: 1
+
+Perubahan spesifik:
+- IMDB_3043 Seutateueob: rekomendasi Start-Up 2020, TMDB 99048; poster URL tersedia dari audit.
+- IMDB_0412 Spartacus: ganti Motion Comic (132846) dengan serial utama Spartacus (46296) sebagai kandidat.
+- IMDB_3573 Tra(sgre)dire: koreksi identitas ke Cheeky (2000), TMDB 22705; poster_path masih harus diambil dari TMDB.
+- IMDB_4153 Power Rangers Dino Fury: tahan; periksa poster season dari parent series Power Rangers (2328).
+- IMDB_2999 Aurora Teagarden Mysteries: tahan; perlu keputusan representasi waralaba film TV.
+
+Catatan: tidak ada approval yang diubah menjadi YES. poster_manifest.csv tidak dimodifikasi.
