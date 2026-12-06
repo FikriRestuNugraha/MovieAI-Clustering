@@ -513,17 +513,110 @@ def _tmdb_poster_lookup(title: str, content_type: str, token: str) -> str | None
         return None
 
 
+POSTER_MANIFEST_PATH = PROJECT_ROOT / "data" / "processed" / "poster_manifest.csv"
+
+
+@lru_cache(maxsize=1)
+def _load_poster_manifest() -> dict[str, dict[str, str]]:
+    if not POSTER_MANIFEST_PATH.exists():
+        return {}
+    try:
+        frame = pd.read_csv(POSTER_MANIFEST_PATH, dtype={"source_id": "string"})
+        required = {"source_id", "poster_url", "provider", "status"}
+        if not required.issubset(frame.columns):
+            return {}
+        return {
+            str(row["source_id"]): {
+                "poster_url": str(row["poster_url"]) if pd.notna(row["poster_url"]) else "",
+                "provider": str(row["provider"]) if pd.notna(row["provider"]) else "",
+                "status": str(row["status"]) if pd.notna(row["status"]) else "",
+            }
+            for _, row in frame.iterrows()
+        }
+    except (OSError, ValueError, pd.errors.ParserError):
+        return {}
+
+
+@lru_cache(maxsize=2048)
+def _omdb_poster_lookup(title: str, content_type: str, api_key: str) -> str | None:
+    clean_title = re.sub(
+        r"\s*\((?:18|19|20)\d{2}\)\s*$",
+        "",
+        title.strip(),
+    )
+    year = _poster_title_year(title)
+
+    base_params = {
+        "apikey": api_key,
+        "t": clean_title or title.strip(),
+        "type": "series" if content_type == "Series" else "movie",
+    }
+
+    attempts = []
+    if year:
+        attempts.append({**base_params, "y": year})
+
+    # Percobaan kedua tanpa tahun jika pencarian pertama gagal.
+    attempts.append(base_params)
+
+    for params in attempts:
+        try:
+            response = requests.get(
+                "https://www.omdbapi.com/",
+                params=params,
+                timeout=12,
+            )
+            response.raise_for_status()
+            payload = response.json()
+
+            poster_url = (
+                payload.get("Poster")
+                if payload.get("Response") == "True"
+                else None
+            )
+
+            if (
+                isinstance(poster_url, str)
+                and poster_url.startswith("https://")
+                and poster_url != "N/A"
+            ):
+                return poster_url
+
+        except (requests.RequestException, ValueError, TypeError, KeyError):
+            continue
+
+    return None
+
 @app.get("/api/poster")
 def poster(
     title: str = Query(min_length=1, max_length=180),
     content_type: str = Query(default="Movie"),
+    source_id: str | None = Query(default=None, max_length=40),
 ) -> dict[str, Any]:
     if content_type not in {"Movie", "Series"}:
         raise HTTPException(status_code=400, detail="content_type harus Movie atau Series.")
-    token = os.getenv("TMDB_BEARER_TOKEN", "").strip()
-    if not token:
-        return {"poster_url": None, "configured": False}
+
+    # Manifest lokal menjadi sumber pertama agar kartu tidak mengulang request eksternal.
+    if source_id:
+        record = _load_poster_manifest().get(source_id)
+        if record and record.get("status") == "found" and record.get("poster_url"):
+            return {
+                "poster_url": record["poster_url"],
+                "provider": record.get("provider") or "manifest",
+                "source": "manifest",
+                "configured": True,
+            }
+
+    tmdb_token = os.getenv("TMDB_BEARER_TOKEN", "").strip()
+    omdb_key = os.getenv("OMDB_API_KEY", "").strip()
+    poster_url = _tmdb_poster_lookup(title.strip(), content_type, tmdb_token) if tmdb_token else None
+    provider = "TMDB" if poster_url else None
+    if not poster_url and omdb_key:
+        poster_url = _omdb_poster_lookup(title.strip(), content_type, omdb_key)
+        provider = "OMDb" if poster_url else None
     return {
-        "poster_url": _tmdb_poster_lookup(title.strip(), content_type, token),
-        "configured": True,
+        "poster_url": poster_url,
+        "provider": provider,
+        "source": "live" if poster_url else "not_found",
+        "configured": bool(tmdb_token or omdb_key),
     }

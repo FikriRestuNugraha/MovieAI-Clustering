@@ -58,7 +58,7 @@ function Poster({ movie, enabled = true, large = false }: { movie: Movie; enable
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ title: movie.title, content_type: movie.content_type });
+    const params = new URLSearchParams({ source_id: movie.source_id, title: movie.title, content_type: movie.content_type });
     api<{ poster_url: string | null }>('/api/poster?' + params.toString(), controller.signal)
       .then((result) => {
         setUrl(result.poster_url);
@@ -71,7 +71,7 @@ function Poster({ movie, enabled = true, large = false }: { movie: Movie; enable
         }
       });
     return () => controller.abort();
-  }, [enabled, movie.title, movie.content_type]);
+  }, [enabled, movie.source_id, movie.title, movie.content_type]);
   return <div className={'poster' + (large ? ' poster-large' : '')} style={{ '--accent': accent(movie.cluster_kmeans) } as CSSProperties}>
     {url && !imageFailed ? <img src={url} alt={'Poster ' + movie.title} loading="lazy" onError={() => setImageFailed(true)} /> : <div className="poster-fallback"><Film size={large ? 34 : 25} /><small>{movie.content_type === 'Movie' ? 'FILM' : 'SERIES'}</small></div>}
     <span className="poster-rating"><Star size={11} fill="currentColor" /> {d(movie.audience_rating)}</span>
@@ -257,6 +257,31 @@ export default function App() {
     <section className="panel about-panel"><div className="about-logo"><Popcorn size={31} /></div><div><h3>MovieAI Clustering</h3><p>Metadata film dan serial diproses menjadi matriks fitur, kemudian digunakan untuk mempelajari pola kemiripan dan mengevaluasi hasil pengelompokan.</p><span className="connection-label"><i /> Dataset penelitian terhubung</span></div></section>
     <div className="two-col"><section className="panel"><span className="eyebrow">DATASET</span><h3>Kontrak data</h3><ul><li><b>4.563</b> observasi bersih</li><li><b>9</b> kolom katalog</li><li><b>5</b> fitur clustering konseptual</li><li><b>53</b> fitur numerik hasil preprocessing</li></ul></section><section className="panel"><span className="eyebrow">ALGORITHMS</span><h3>Metode yang diuji</h3><ul><li><b>K-Means</b> — centroid-based partitioning</li><li><b>Agglomerative</b> — Ward linkage, Euclidean distance</li><li><b>Evaluasi</b> — Silhouette, Davies–Bouldin, Calinski–Harabasz</li><li><b>Keselarasan</b> — Adjusted Rand Index</li></ul></section></div>
     <section className="panel"><span className="eyebrow">ARCHITECTURE</span><h3>Alur sistem</h3><div className="architecture-flow"><div><Database /><b>Dataset & feature matrix</b><small>4.563 × 53 fitur</small></div><ArrowRight /><div><Server /><b>Python API</b><small>FastAPI · data & model results</small></div><ArrowRight /><div><LayoutDashboard /><b>React interface</b><small>Catalog · analytics · discovery</small></div></div></section>
+    <section className="panel">
+  <span className="eyebrow">DATA & MEDIA CREDITS</span>
+  <h3>Sumber poster dan metadata</h3>
+
+  <a
+    href="https://www.themoviedb.org"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    <img
+      src="/tmdb-logo.svg"
+      alt="The Movie Database (TMDB)"
+      style={{
+        width: '140px',
+        height: 'auto',
+        display: 'block',
+        marginBottom: '12px',
+      }}
+    />
+  </a>
+
+  <p>
+    This product uses the TMDB API but is not endorsed or certified by TMDB.
+  </p>
+</section>
     <div className="method-note"><BookOpen size={15} /><span>Gunakan README dan data dictionary untuk definisi kolom, provenance, preprocessing, keterbatasan durasi, dan hasil eksperimen.</span></div>
   </div>;
 
