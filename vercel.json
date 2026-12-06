@@ -8,15 +8,7 @@
       "installCommand": "pip install -r api/requirements.txt",
       "functions": {
         "api/main.py": {
-          "includeFiles": [
-            "data/processed/movies_clean.csv",
-            "data/processed/feature_matrix.csv",
-            "data/processed/poster_manifest.csv",
-            "results/kmeans_results.csv",
-            "results/hierarchical_labels_k3.json.gz",
-            "results/metrics_comparison.csv",
-            "api/poster_tmdb_overrides.json"
-          ]
+          "includeFiles": "{data/processed/**,results/**,api/poster_tmdb_overrides.json}"
         }
       }
     },
