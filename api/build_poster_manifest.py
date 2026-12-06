@@ -86,6 +86,7 @@ def write_manifest(rows: list[dict[str, str]], output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Bangun manifest poster MovieAI (TMDB utama, OMDb fallback).")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--resume-from", type=Path, default=None, help="Baca manifest sumber dan tulis hasil ke --output terpisah.")
     parser.add_argument("--delay", type=float, default=0.05, help="Jeda antarjudul untuk mengurangi beban API.")
     parser.add_argument("--limit", type=int, default=0, help="Batasi jumlah judul untuk uji coba; 0 berarti semua.")
     args = parser.parse_args()
@@ -99,12 +100,25 @@ def main() -> None:
     if args.limit > 0:
         catalog = catalog.head(args.limit)
 
+    resume_path = args.resume_from or args.output
+    if args.resume_from and not resume_path.exists():
+        raise SystemExit(f"File --resume-from tidak ditemukan: {resume_path}")
+
     existing: dict[str, dict[str, str]] = {}
-    if args.output.exists():
-        with args.output.open(newline="", encoding="utf-8-sig") as stream:
+    if resume_path.exists():
+        with resume_path.open(newline="", encoding="utf-8-sig") as stream:
             for row in csv.DictReader(stream):
                 if row.get("source_id"):
                     existing[row["source_id"]] = row
+
+    def merged_rows() -> list[dict[str, str]]:
+        processed_ids = {row["source_id"] for row in rows}
+        untouched = [
+            {field: existing[sid].get(field, "") for field in FIELDS}
+            for sid in existing
+            if sid not in processed_ids
+        ]
+        return rows + untouched
 
     rows: list[dict[str, str]] = []
     total = len(catalog)
@@ -120,7 +134,7 @@ def main() -> None:
         poster_url = None
         provider = ""
         if tmdb_token:
-            poster_url = _tmdb_poster_lookup(title, content_type, tmdb_token)
+            poster_url = _tmdb_poster_lookup(title, content_type, tmdb_token, source_id=source_id)
             if poster_url:
                 provider = "TMDB"
         if not poster_url and omdb_key:
@@ -137,20 +151,19 @@ def main() -> None:
             "status": "found" if poster_url else "not_found",
         })
         if index % 25 == 0 or index == total:
-            write_manifest(rows + [
-                {field: existing[sid].get(field, "") for field in FIELDS}
-                for sid in existing
-                if sid not in {row["source_id"] for row in rows}
-            ], args.output)
+            write_manifest(merged_rows(), args.output)
             found = sum(row["status"] == "found" for row in rows)
             print(f"[{index}/{total}] ditemukan {found}, belum ditemukan {index - found}")
         if args.delay > 0:
             time.sleep(args.delay)
 
-    write_manifest(rows, args.output)
-    found = sum(row["status"] == "found" for row in rows)
-    print(f"Selesai: {found}/{len(rows)} poster ditemukan; {len(rows) - found} perlu audit.")
+    final_rows = merged_rows()
+    write_manifest(final_rows, args.output)
+    found = sum(row["status"] == "found" for row in final_rows)
+    print(f"Selesai: {found}/{len(final_rows)} poster ditemukan; {len(final_rows) - found} perlu audit.")
     print(f"Manifest: {args.output}")
+    if args.resume_from:
+        print(f"Sumber yang dipertahankan: {args.resume_from}")
 
 
 if __name__ == "__main__":

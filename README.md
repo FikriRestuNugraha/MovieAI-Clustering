@@ -150,6 +150,17 @@ Manifest dihasilkan di `data/processed/poster_manifest.csv` dan memuat `source_i
 
 Manifest yang disertakan pada branch ini berisi 4.563 baris: 4.432 poster ditemukan melalui TMDB (97,13%) dan 131 judul berstatus `not_found`. OMDb fallback sudah diimplementasikan dan diuji dengan mock, tetapi belum divalidasi terhadap layanan OMDb nyata karena `OMDB_API_KEY` belum tersedia. Untuk mencoba fallback tersebut, atur key pada environment proses generator lalu jalankan kembali generator; entri `not_found` akan dicoba ulang, sedangkan entri `found` yang sudah tersimpan dilewati.
 
+Pencarian poster juga memakai `api/poster_tmdb_overrides.json` untuk 54 pasangan judul TMDB yang sudah dicocokkan pada jenis konten dan tahun. Saat runtime, backend memvalidasi ulang ID, jenis media, tahun rilis, dan keberadaan `poster_path`. Jika pasangan itu tidak lolos, pencarian beberapa query TMDB tetap menjadi fallback. File override tidak mengubah manifest maupun hasil clustering.
+
+Untuk menguji ulang 131 entri yang sebelumnya `not_found` tanpa menimpa manifest utama, jalankan dari root repository:
+
+```powershell
+python -m api.build_poster_manifest --resume-from data/processed/poster_manifest.csv --output data/processed/poster_manifest_retry.csv --delay 0.30
+```
+
+Periksa hasil `poster_manifest_retry.csv` terlebih dahulu sebelum mengganti manifest aktif.
+
+
 Aplikasi menampilkan logo TMDB dan pemberitahuan atribusi pada halaman **Tentang MovieAI**. Pernyataan atribusi: “This product uses the TMDB API but is not endorsed or certified by TMDB.”
 
 Jangan commit API key. File manifest dapat disimpan lokal atau dikomit sesuai ketentuan lisensi dan atribusi penyedia gambar yang berlaku.
